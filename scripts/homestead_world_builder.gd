@@ -90,7 +90,7 @@ func _upgrade_cinematic_lighting() -> void:
 		env.ssao_enabled = true
 		env.ssao_radius = 1.5
 		env.ssao_intensity = 2.2
-		var is_mobile: bool = OS.has_feature("mobile") or OS.has_feature("ios") or OS.has_feature("android")
+		var is_mobile: bool = OS.has_feature("mobile") or OS.has_feature("ios") or OS.has_feature("android") or OS.has_feature("web")
 		env.ssil_enabled = not is_mobile
 		env.sdfgi_enabled = not is_mobile
 		env.glow_enabled = true

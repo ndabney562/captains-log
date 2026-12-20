@@ -109,7 +109,7 @@ func _ready() -> void:
 	_build_studio_drone_rig()
 	_build_prop_wash_particles()
 	_build_ballistic_drop_ring()
-	is_mobile_device = OS.has_feature("mobile") or OS.has_feature("ios") or OS.has_feature("android")
+	is_mobile_device = OS.has_feature("mobile") or OS.has_feature("ios") or OS.has_feature("android") or OS.has_feature("web_ios") or OS.has_feature("web_android")
 	_apply_camera_mode()
 	if not is_mobile_device:
 		_set_mouse_capture(true)
