@@ -54,6 +54,8 @@ var best_score: int = 0
 var best_streak: int = 1
 var total_deliveries: int = 0
 var fastest_run_sec: float = 999.0
+var best_rush_score: int = 0
+var best_rush_deliveries: int = 0
 var mouse_sens_mult: float = 1.0
 var base_fov: float = 88.0
 var master_vol: float = 0.85
@@ -90,12 +92,21 @@ func record_delivery(current_score: int, current_streak: int, run_sec: float = 9
 	save_stats()
 	return is_record
 
+func record_rush_finish(rush_score: int, rush_deliv: int) -> bool:
+	var is_new_best: bool = rush_score > best_rush_score
+	best_rush_score = maxi(best_rush_score, rush_score)
+	best_rush_deliveries = maxi(best_rush_deliveries, rush_deliv)
+	save_stats()
+	return is_new_best
+
 func save_stats() -> void:
 	var cfg := ConfigFile.new()
 	cfg.set_value("stats", "best_score", best_score)
 	cfg.set_value("stats", "best_streak", best_streak)
 	cfg.set_value("stats", "total_deliveries", total_deliveries)
 	cfg.set_value("stats", "fastest_run_sec", fastest_run_sec)
+	cfg.set_value("stats", "best_rush_score", best_rush_score)
+	cfg.set_value("stats", "best_rush_deliveries", best_rush_deliveries)
 	cfg.set_value("settings", "mouse_sens_mult", mouse_sens_mult)
 	cfg.set_value("settings", "base_fov", base_fov)
 	cfg.set_value("settings", "master_vol", master_vol)
@@ -111,6 +122,8 @@ func load_stats() -> void:
 	best_streak = int(cfg.get_value("stats", "best_streak", 1))
 	total_deliveries = int(cfg.get_value("stats", "total_deliveries", 0))
 	fastest_run_sec = float(cfg.get_value("stats", "fastest_run_sec", 999.0))
+	best_rush_score = int(cfg.get_value("stats", "best_rush_score", 0))
+	best_rush_deliveries = int(cfg.get_value("stats", "best_rush_deliveries", 0))
 	mouse_sens_mult = float(cfg.get_value("settings", "mouse_sens_mult", 1.0))
 	base_fov = float(cfg.get_value("settings", "base_fov", 88.0))
 	master_vol = float(cfg.get_value("settings", "master_vol", 0.85))

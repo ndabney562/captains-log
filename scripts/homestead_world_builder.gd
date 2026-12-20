@@ -17,6 +17,11 @@ var _laundry_pivots: Array[Node3D] = []
 var _windmill_hub: Node3D
 var _windsock_pivot: Node3D
 var _windsock_segs: Array[Node3D] = []
+var _hawk_root: Node3D
+var _hawk_wing_l: Node3D
+var _hawk_wing_r: Node3D
+var _fireflies: GPUParticles3D
+var _sun_motes: GPUParticles3D
 var _pickup_spot: SpotLight3D
 var _tether_mesh: ImmediateMesh
 var _rain_particles: GPUParticles3D
@@ -71,6 +76,7 @@ func _ready() -> void:
 	_build_photogrammetry_forest()
 	_build_beacons_and_tether()
 	_build_rain_particles()
+	_build_living_sky_and_atmosphere()
 
 	call_deferred("_upgrade_outhouse_glb_materials", wood_mat, tin_mat)
 
@@ -802,6 +808,106 @@ func _build_rain_particles() -> void:
 	_rain_particles.draw_pass_1 = drop
 	add_child(_rain_particles)
 
+func get_hawk_position() -> Vector3:
+	if _hawk_root != null:
+		return _hawk_root.global_position
+	return Vector3(0.0, 999.0, 0.0)
+
+func _build_living_sky_and_atmosphere() -> void:
+	# Circling PNW Red-Tailed Hawk soaring high over the conifer valley
+	_hawk_root = Node3D.new()
+	_hawk_root.name = "ValleyHawk"
+	_hawk_root.position = Vector3(0.0, 11.5, -22.0)
+	add_child(_hawk_root)
+
+	var feather_dark := StandardMaterial3D.new()
+	feather_dark.albedo_color = Color(0.18, 0.13, 0.09)
+	feather_dark.roughness = 0.88
+	var tail_russet := StandardMaterial3D.new()
+	tail_russet.albedo_color = Color(0.56, 0.22, 0.12)
+	tail_russet.roughness = 0.85
+
+	var body := MeshInstance3D.new()
+	var bm := CapsuleMesh.new(); bm.radius = 0.13; bm.height = 0.72
+	body.mesh = bm; body.material_override = feather_dark
+	body.rotation.x = PI * 0.5
+	_hawk_root.add_child(body)
+
+	var tail := MeshInstance3D.new()
+	var tm := BoxMesh.new(); tm.size = Vector3(0.32, 0.03, 0.34)
+	tail.mesh = tm; tail.material_override = tail_russet
+	tail.position = Vector3(0.0, 0.0, 0.45)
+	_hawk_root.add_child(tail)
+
+	_hawk_wing_l = Node3D.new(); _hawk_wing_l.position = Vector3(-0.08, 0.02, -0.05)
+	var wl := MeshInstance3D.new()
+	var wlm := BoxMesh.new(); wlm.size = Vector3(0.92, 0.035, 0.34)
+	wl.mesh = wlm; wl.material_override = feather_dark
+	wl.position = Vector3(-0.46, 0.0, 0.0)
+	_hawk_wing_l.add_child(wl)
+	_hawk_root.add_child(_hawk_wing_l)
+
+	_hawk_wing_r = Node3D.new(); _hawk_wing_r.position = Vector3(0.08, 0.02, -0.05)
+	var wr := MeshInstance3D.new()
+	var wrm := BoxMesh.new(); wrm.size = Vector3(0.92, 0.035, 0.34)
+	wr.mesh = wrm; wr.material_override = feather_dark
+	wr.position = Vector3(0.46, 0.0, 0.0)
+	_hawk_wing_r.add_child(wr)
+	_hawk_root.add_child(_hawk_wing_r)
+
+	# Night Run glowing fireflies drifting over the ferns & dirt trail
+	_fireflies = GPUParticles3D.new()
+	_fireflies.name = "NightFireflies"
+	_fireflies.amount = 64
+	_fireflies.lifetime = 4.2
+	_fireflies.emitting = false
+	_fireflies.position = Vector3(0.0, 1.8, -22.0)
+	var fpm := ParticleProcessMaterial.new()
+	fpm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+	fpm.emission_box_extents = Vector3(14.0, 1.6, 20.0)
+	fpm.direction = Vector3(0.0, 0.3, 0.0)
+	fpm.spread = 180.0
+	fpm.initial_velocity_min = 0.25
+	fpm.initial_velocity_max = 0.65
+	fpm.gravity = Vector3(0.0, 0.05, 0.0)
+	_fireflies.process_material = fpm
+	var fmesh := SphereMesh.new(); fmesh.radius = 0.045; fmesh.height = 0.09
+	var fmat := StandardMaterial3D.new()
+	fmat.albedo_color = Color(0.82, 1.0, 0.42)
+	fmat.emission_enabled = true
+	fmat.emission = Color(0.86, 1.0, 0.38)
+	fmat.emission_energy_multiplier = 4.2
+	fmesh.material = fmat
+	_fireflies.draw_pass_1 = fmesh
+	add_child(_fireflies)
+
+	# Golden-Hour subtle sunlit pollen motes
+	_sun_motes = GPUParticles3D.new()
+	_sun_motes.name = "GoldenHourMotes"
+	_sun_motes.amount = 48
+	_sun_motes.lifetime = 5.0
+	_sun_motes.emitting = true
+	_sun_motes.position = Vector3(0.0, 3.2, -18.0)
+	var spm := ParticleProcessMaterial.new()
+	spm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+	spm.emission_box_extents = Vector3(13.0, 2.5, 18.0)
+	spm.direction = Vector3(0.4, 0.1, -0.2)
+	spm.spread = 45.0
+	spm.initial_velocity_min = 0.2
+	spm.initial_velocity_max = 0.55
+	spm.gravity = Vector3(0.0, -0.02, 0.0)
+	_sun_motes.process_material = spm
+	var mmesh := SphereMesh.new(); mmesh.radius = 0.028; mmesh.height = 0.056
+	var mmat := StandardMaterial3D.new()
+	mmat.albedo_color = Color(1.0, 0.90, 0.62, 0.45)
+	mmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mmat.emission_enabled = true
+	mmat.emission = Color(1.0, 0.86, 0.52)
+	mmat.emission_energy_multiplier = 1.6
+	mmesh.material = mmat
+	_sun_motes.draw_pass_1 = mmesh
+	add_child(_sun_motes)
+
 func _process(delta: float) -> void:
 	_time += delta
 	var wind_mag: float = _drone.wind_vector.length() if _drone != null else 1.4
@@ -830,6 +936,21 @@ func _process(delta: float) -> void:
 		var is_rain: bool = (_mission.weather_idx == 1)
 		if _rain_particles != null:
 			_rain_particles.emitting = is_rain
+		if _fireflies != null:
+			_fireflies.emitting = (_mission.weather_idx == 2)
+		if _sun_motes != null:
+			_sun_motes.emitting = (_mission.weather_idx == 0)
+	if _hawk_root != null:
+		var ha: float = _time * 0.38
+		var hx: float = cos(ha) * 14.5
+		var hz: float = -22.0 + sin(ha) * 12.0
+		var hy: float = 10.8 + sin(ha * 2.0) * 1.4
+		var next_p: Vector3 = Vector3(cos(ha + 0.08) * 14.5, 10.8 + sin((ha + 0.08) * 2.0) * 1.4, -22.0 + sin(ha + 0.08) * 12.0)
+		_hawk_root.position = Vector3(hx, hy, hz)
+		_hawk_root.look_at(next_p, Vector3.UP)
+		var flap: float = sin(_time * 6.5) * 0.28 if (sin(_time * 0.85) > 0.2) else 0.06
+		if _hawk_wing_l != null: _hawk_wing_l.rotation.z = flap
+		if _hawk_wing_r != null: _hawk_wing_r.rotation.z = -flap
 		_wetness_cur = lerpf(_wetness_cur, 1.0 if is_rain else 0.0, delta * 1.2)
 		if _terrain_mat != null:
 			_terrain_mat.set_shader_parameter("rain_wetness", _wetness_cur)

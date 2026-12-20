@@ -7,6 +7,7 @@ class_name MissionDirector
 signal hud_updated(state: Dictionary)
 signal toast_requested(message: String, is_alert: bool)
 signal stunt_triggered(title: String, pts_text: String, accent: Color)
+signal rush_completed(summary: Dictionary)
 
 const REQUEST_QUOTES := {
 	"tp": [
@@ -97,6 +98,12 @@ var _trick_under_line: bool = false
 var _trick_roof_skim: bool = false
 var _trick_low_razor: bool = false
 var _trick_windmill: bool = false
+var _trick_hawk: bool = false
+var is_rush_mode: bool = false
+var rush_time_left: float = 90.0
+var rush_deliveries: int = 0
+var rush_bullseyes: int = 0
+var _rush_finished: bool = false
 var _run_bonus_pts: int = 0
 var _panic_stage: int = 0
 var _stunt_chatter_cd: float = 0.0
@@ -124,6 +131,7 @@ func _ready() -> void:
 	hud_updated.connect(hud.update_telemetry)
 	toast_requested.connect(hud.show_toast)
 	stunt_triggered.connect(hud.show_stunt_popup)
+	rush_completed.connect(hud.show_rush_debrief)
 
 	sfx = SfxSynth.new()
 	sfx.name = "SfxSynth"
@@ -141,6 +149,29 @@ func _ready() -> void:
 
 	_apply_weather(0)
 	_pick_next_request()
+
+func start_mode(rush: bool) -> void:
+	is_rush_mode = rush
+	rush_time_left = 90.0
+	rush_deliveries = 0
+	rush_bullseyes = 0
+	_rush_finished = false
+	score = 0
+	deliveries = 0
+	round_num = 1
+	streak = 1
+	panic_pct = 8.0
+	_panic_stage = 0
+	_run_timer = 0.0
+	if drone != null:
+		drone.battery_pct = 100.0
+		drone.reset_to_pad()
+	for it: PayloadItem in items:
+		it.respawn_to_table()
+	_apply_weather(0)
+	_pick_next_request()
+	if is_rush_mode:
+		toast_requested.emit("90s OUTHOUSE RUSH! Deliveries +8s · Bullseyes +14s!", false)
 
 func _sync_upgrades_to_drone(u: Dictionary) -> void:
 	if drone == null:
@@ -204,6 +235,7 @@ func _physics_process(delta: float) -> void:
 			_trick_roof_skim = false
 			_trick_low_razor = false
 			_trick_windmill = false
+			_trick_hawk = false
 			_run_bonus_pts = 0
 			if sfx != null:
 				sfx.play_pickup()
@@ -248,6 +280,14 @@ func _physics_process(delta: float) -> void:
 			landed_stunt = true
 			if sfx != null: sfx.play_stunt()
 			stunt_triggered.emit("WINDMILL SLALOM", "+200 STYLE", Color(1.0, 0.56, 0.92))
+		var wb_h := get_node_or_null("../HomesteadWorldBuilder") as HomesteadWorldBuilder
+		if not _trick_hawk and wb_h != null and dp.distance_to(wb_h.get_hawk_position()) < 4.8 and spd > 4.5:
+			_trick_hawk = true
+			_run_bonus_pts += 250
+			score += 250
+			landed_stunt = true
+			if sfx != null: sfx.play_stunt()
+			stunt_triggered.emit("HAWK ESCORT", "+250 STYLE", Color(1.0, 0.86, 0.34))
 		if landed_stunt and haptics != null:
 			haptics.pulse_stunt()
 		if landed_stunt and _stunt_chatter_cd <= 0.0:
@@ -260,6 +300,25 @@ func _physics_process(delta: float) -> void:
 			var d_mud := Vector2(it.global_position.x - mud_puddle_pos.x, it.global_position.z - mud_puddle_pos.z).length()
 			if d_mud < mud_puddle_radius:
 				it.ruin_in_mud()
+
+	# 90-Second Outhouse Rush countdown clock
+	if is_rush_mode and not _rush_finished:
+		rush_time_left = maxf(0.0, rush_time_left - delta)
+		if rush_time_left <= 0.0:
+			_rush_finished = true
+			var is_best: bool = false
+			if upgrades != null:
+				is_best = upgrades.record_rush_finish(score, rush_deliveries)
+			if sfx != null: sfx.play_delivery(true)
+			if haptics != null: haptics.pulse_delivery(true)
+			rush_completed.emit({
+				"score": score,
+				"deliveries": rush_deliveries,
+				"bullseyes": rush_bullseyes,
+				"is_new_best": is_best,
+				"best_score": upgrades.best_rush_score if upgrades != null else score
+			})
+			return
 
 	# Occupant panic climb & live mid-run intercom escalations
 	var panic_rate: float = minf(2.0, 0.85 + float(round_num - 1) * 0.14)
@@ -305,6 +364,8 @@ func _physics_process(delta: float) -> void:
 		"boosting": Input.is_action_pressed("turbo_boost"),
 		"yaw": drone.yaw_rad,
 		"perched": drone.is_perched,
+		"rush_mode": is_rush_mode,
+		"rush_time": rush_time_left,
 		"drone_pos": drone.global_position,
 		"target_pos": (Vector3(0.0, 1.9, -38.5) if drone.carried_item != null else current_req.global_position)
 	})
@@ -341,6 +402,13 @@ func _on_payload_delivered(item: PayloadItem, is_skill_shot: bool) -> void:
 	score += pts
 	deliveries += 1
 	round_num += 1
+	if is_rush_mode:
+		rush_deliveries += 1
+		if is_skill_shot:
+			rush_bullseyes += 1
+		var time_add: float = 14.0 if is_skill_shot else 8.0
+		rush_time_left += time_add
+		toast_requested.emit("+%ds RUSH TIME EXTENSION!" % int(time_add), false)
 	streak = mini(5, streak + 1)
 	drone.battery_pct = minf(100.0, drone.battery_pct + 20.0)
 	item.respawn_to_table()

@@ -41,6 +41,7 @@ var _menu_title: Label
 var _menu_sub: Label
 var _menu_stats: Label
 var _start_btn: Button
+var _rush_btn: Button
 var _sens_slider: HSlider
 var _sens_val: Label
 var _fov_slider: HSlider
@@ -243,11 +244,15 @@ func update_telemetry(s: Dictionary) -> void:
 	_target_bearing = atan2(-(tp.x - dp.x), -(tp.z - dp.z))
 	var volts := 13.2 + (float(s.get("batt", 100.0)) / 100.0) * 3.6
 	var carrying_now := str(s.get("carrying", ""))
+	var rush_on: bool = bool(s.get("rush_mode", false))
+	var rush_t: float = float(s.get("rush_time", 0.0))
+	var rush_str: String = ("  |  ⏱ RUSH %.1fs" % rush_t) if rush_on else ""
 	var run_str: String = ("  |  RUN %.1fs" % float(s.get("run_timer", 0.0))) if not carrying_now.is_empty() else ""
-	telemetry_lbl.text = "ALT %.1fm  |  SPD %.1fm/s  |  4S %.1fV (%d%%)  |  RSSI %ddBm  |  WIND %.1fm/s  |  %s  |  %s%s  |  SCORE %d (x%d)" % [
+	telemetry_lbl.add_theme_color_override("font_color", Color(1.0, 0.36, 0.36) if (rush_on and rush_t < 15.0) else Color(0.92, 0.98, 1.0))
+	telemetry_lbl.text = "ALT %.1fm  |  SPD %.1fm/s  |  4S %.1fV (%d%%)  |  RSSI %ddBm  |  WIND %.1fm/s  |  %s  |  %s%s%s  |  SCORE %d (x%d)" % [
 		float(s.get("alt", 0.0)), _speed_cur, volts, int(s.get("batt", 100.0)),
 		int(s.get("rssi", -38)), float(s.get("wind", 1.2)), str(s.get("mode", "STAB")),
-		str(s.get("weather", "GOLDEN HR")), run_str, int(s.get("score", 0)), int(s.get("streak", 1))
+		str(s.get("weather", "GOLDEN HR")), rush_str, run_str, int(s.get("score", 0)), int(s.get("streak", 1))
 	]
 	intercom_title.text = "● OUTHOUSE RADIO — REQ #%d" % int(s.get("round", 1))
 	intercom_item.text = "%s  (%.2f kg)" % [str(s.get("req_name", "")), float(s.get("req_weight", 0.25))]
@@ -401,12 +406,36 @@ func _build_menu_overlay() -> void:
 	_vol_val = Label.new(); _vol_slider = _add_slider_row(vb, "Master Volume", 0.0, 1.0, 0.05, 0.85, _vol_val)
 	_vol_slider.value_changed.connect(_on_settings_changed)
 
+	var launch_row := HBoxContainer.new()
+	launch_row.add_theme_constant_override("separation", 10)
+	vb.add_child(launch_row)
+
 	_start_btn = Button.new()
-	_start_btn.text = "LAUNCH FLIGHT  [SPACE]"
+	_start_btn.text = "CAREER FLIGHT  [SPACE]"
 	_start_btn.custom_minimum_size = Vector2(0, 44)
-	_start_btn.add_theme_font_size_override("font_size", 16)
-	_start_btn.pressed.connect(_resume_game)
-	vb.add_child(_start_btn)
+	_start_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_start_btn.add_theme_font_size_override("font_size", 15)
+	_start_btn.pressed.connect(func() -> void:
+		if _is_title_mode:
+			var md := get_node_or_null("../MissionDirector") as MissionDirector
+			if md != null and md.is_rush_mode:
+				md.start_mode(false)
+		_resume_game()
+	)
+	launch_row.add_child(_start_btn)
+
+	_rush_btn = Button.new()
+	_rush_btn.text = "90s OUTHOUSE RUSH"
+	_rush_btn.custom_minimum_size = Vector2(0, 44)
+	_rush_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_rush_btn.add_theme_font_size_override("font_size", 15)
+	_rush_btn.pressed.connect(func() -> void:
+		var md := get_node_or_null("../MissionDirector") as MissionDirector
+		if md != null:
+			md.start_mode(true)
+		_resume_game()
+	)
+	launch_row.add_child(_rush_btn)
 
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 10)
@@ -454,7 +483,7 @@ func _sync_menu_from_save() -> void:
 	if md != null and md.upgrades != null:
 		var u: UpgradeManager = md.upgrades
 		var rec: String = ("%.1fs" % u.fastest_run_sec) if u.fastest_run_sec < 900.0 else "--"
-		_menu_stats.text = "CAREER BEST: %d pts  |  BEST STREAK: x%d  |  FASTEST RUN: %s" % [u.best_score, u.best_streak, rec]
+		_menu_stats.text = "CAREER BEST: %d pts  |  RUSH BEST: %d pts (%d runs)  |  FASTEST: %s" % [u.best_score, u.best_rush_score, u.best_rush_deliveries, rec]
 		_sens_slider.set_value_no_signal(u.mouse_sens_mult)
 		_fov_slider.set_value_no_signal(u.base_fov)
 		_vol_slider.set_value_no_signal(u.master_vol)
@@ -500,6 +529,21 @@ func _open_pause_menu() -> void:
 	get_tree().paused = true
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 
+func show_rush_debrief(summary: Dictionary) -> void:
+	_is_title_mode = true
+	_menu_open = true
+	var is_rec: bool = bool(summary.get("is_new_best", false))
+	_menu_title.text = "NEW RUSH RECORD!" if is_rec else "OUTHOUSE RUSH COMPLETE"
+	_menu_sub.text = "SCORE: %d PTS  ·  DELIVERIES: %d  ·  CRESCENT BULLSEYES: %d" % [
+		int(summary.get("score", 0)), int(summary.get("deliveries", 0)), int(summary.get("bullseyes", 0))
+	]
+	_start_btn.text = "SWITCH TO CAREER"
+	_rush_btn.text = "FLY RUSH AGAIN"
+	_sync_menu_from_save()
+	_menu_overlay.visible = true
+	get_tree().paused = true
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+
 func _resume_game() -> void:
 	_is_title_mode = false
 	_menu_open = false
@@ -508,7 +552,8 @@ func _resume_game() -> void:
 	var dr := get_node_or_null("../Drone") as DroneController
 	if dr != null:
 		dr._mouse_grace = 0.25
-	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	if dr == null or not dr.is_mobile_device:
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 func show_stunt_popup(title: String, pts_text: String, accent: Color) -> void:
 	if _stunt_panel == null:
