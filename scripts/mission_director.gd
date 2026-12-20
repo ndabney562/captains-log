@@ -58,6 +58,11 @@ var _wind_timer: float = 0.0
 var _wind_target: Vector3 = Vector3(1.1, 0.0, 0.3)
 var upgrades: UpgradeManager
 var _upgrade_menu_open: bool = false
+var _run_timer: float = 0.0
+var _trick_under_line: bool = false
+var _trick_roof_skim: bool = false
+var _trick_low_razor: bool = false
+var _run_bonus_pts: int = 0
 
 func _ready() -> void:
 	drone = get_node(drone_path) as DroneController
@@ -135,7 +140,33 @@ func _physics_process(delta: float) -> void:
 		var vert := drone.global_position.y - current_req.global_position.y
 		if horiz < drone.auto_hook_radius and vert > -0.4 and vert < 2.2:
 			drone.hook_item(current_req)
-			toast_requested.emit("HOOKED %s! Fly down the trail to the outhouse." % current_req.display_name.to_upper(), false)
+			_run_timer = 0.0
+			_trick_under_line = false
+			_trick_roof_skim = false
+			_trick_low_razor = false
+			_run_bonus_pts = 0
+			toast_requested.emit("HOOKED %s! Thread the clothesline or buzz the shed for style bonuses!" % current_req.display_name.to_upper(), false)
+
+	# Live aerial stunt & risk-reward trick tracking while carrying cargo
+	if drone.carried_item != null:
+		_run_timer += delta
+		var dp: Vector3 = drone.global_position
+		var spd: float = drone.linear_velocity.length()
+		if not _trick_under_line and absf(dp.z + 19.0) < 1.6 and absf(dp.x) < 7.2 and dp.y < 3.05 and spd > 4.0:
+			_trick_under_line = true
+			_run_bonus_pts += 150
+			score += 150
+			toast_requested.emit("STYLE BONUS: UNDER THE CLOTHESLINE! +150 pts", false)
+		if not _trick_roof_skim and Vector2(dp.x + 10.0, dp.z + 22.0).length() < 3.8 and dp.y > 2.9 and dp.y < 5.2 and spd > 5.0:
+			_trick_roof_skim = true
+			_run_bonus_pts += 150
+			score += 150
+			toast_requested.emit("STYLE BONUS: SHED ROOF SKIM! +150 pts", false)
+		if not _trick_low_razor and dp.z < -8.0 and dp.z > -35.0 and dp.y < 1.85 and spd > 11.5:
+			_trick_low_razor = true
+			_run_bonus_pts += 120
+			score += 120
+			toast_requested.emit("STYLE BONUS: LOW-ALTITUDE RAZOR! +120 pts", false)
 
 	# Check mud puddle hazard on any falling item
 	for it in items:
@@ -193,8 +224,10 @@ func _on_payload_delivered(item: PayloadItem, is_skill_shot: bool) -> void:
 		toast_requested.emit("Wrong item! They yelled for %s!" % current_req.display_name, true)
 		item.respawn_to_table()
 		return
-	var base := 300 + int((100.0 - panic_pct) * 5.0) + int(item.integrity * 2.0)
-	var pts := base * (2 if is_skill_shot else 1) * streak
+	var express_bonus: int = 200 if (_run_timer > 0.5 and _run_timer < 9.0) else 0
+	var base: int = 300 + int((100.0 - panic_pct) * 5.0) + int(item.integrity * 2.0) + express_bonus
+	var pts: int = base * (2 if is_skill_shot else 1) * streak
+	var grade: String = "S+" if (is_skill_shot or _run_bonus_pts >= 150) else ("A" if express_bonus > 0 else "B")
 	score += pts
 	deliveries += 1
 	round_num += 1
@@ -210,9 +243,10 @@ func _on_payload_delivered(item: PayloadItem, is_skill_shot: bool) -> void:
 		wb.spawn_delivery_burst(is_skill_shot)
 
 	if is_skill_shot:
-		toast_requested.emit("CRESCENT-MOON SKILL SHOT! 2x BONUS (+%d pts)!" % pts, false)
+		toast_requested.emit("[%s] CRESCENT-MOON BULLSEYE 2x! %.1fs (+%d pts)" % [grade, _run_timer, pts], false)
 	else:
-		toast_requested.emit("DELIVERED %s! +%d pts" % [item.display_name.to_upper(), pts], false)
+		var speed_tag: String = " · EXPRESS!" if express_bonus > 0 else ""
+		toast_requested.emit("[%s] DELIVERED %s in %.1fs%s (+%d pts)" % [grade, item.display_name.to_upper(), _run_timer, speed_tag, pts], false)
 
 	if deliveries == 3 and weather_idx == 0:
 		_apply_weather(1)

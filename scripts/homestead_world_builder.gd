@@ -2,21 +2,19 @@ extends Node3D
 class_name HomesteadWorldBuilder
 
 ## Studio PNW Homestead Environment & Photogrammetry World Builder (Godot 4.8 Forward+)
-## Zero programmer-art cone trees or flat slabs:
-## - Sculpted 120x120 undulating terrain with 2K Poly Haven 3-layer PBR splat shader + rain wetness
-## - 11 real CC0 Poly Haven photogrammetry 3D models (ferns, grass clumps, mossy boulders,
-##   shrubs, fallen logs, stumps, moss, rustic lantern, wooden supply table, barrel)
-## - 54 realistic Douglas Fir conifers with bark trunks + alpha-cutout layered pine-needle fronds
+## Zero programmer-art primitives, MS Paint fronds, or neon tubes:
+## - Sculpted 136x136 undulating terrain with 2K Poly Haven 3-layer PBR splat shader + rain wetness
+## - 13 real CC0 Poly Haven photogrammetry 3D models (pine & fir conifers, ferns, grass clumps,
+##   mossy boulders, shrubs, fallen logs, stumps, moss, rustic lantern, wooden table, barrel)
 ## - Architectural cabin porch (posts, railings, steps, framed 4-pane windows, eaves) & framed shed
-## - Cinematic Forward+ lighting (volumetric god-ray anisotropy, SSIL, ACES Filmic)
+## - Grounded warm SpotLight3D supply lighting + cinematic Forward+ lighting (ACES Filmic, SSIL)
 
 @export var drone_path: NodePath
 @export var outhouse_path: NodePath
 @export var supply_items_path: NodePath
 
 var _laundry_pivots: Array[Node3D] = []
-var _drop_beacon: MeshInstance3D
-var _pickup_beam: MeshInstance3D
+var _pickup_spot: SpotLight3D
 var _tether_mesh: ImmediateMesh
 var _rain_particles: GPUParticles3D
 var _terrain_mat: ShaderMaterial
@@ -65,8 +63,7 @@ func _ready() -> void:
 	_build_clothesline(wood_mat)
 	_build_split_rail_fence(wood_mat)
 	_build_photogrammetry_env()
-	_build_douglas_fir_forest()
-	_build_instanced_grass()
+	_build_photogrammetry_forest()
 	_build_beacons_and_tether()
 	_build_rain_particles()
 
@@ -412,8 +409,8 @@ func _build_clothesline(wood_mat: StandardMaterial3D) -> void:
 	cl.add_child(line)
 
 	var colors: Array[Color] = [
-		Color(0.68, 0.22, 0.18), Color(0.18, 0.34, 0.56), Color(0.84, 0.82, 0.76),
-		Color(0.22, 0.44, 0.28), Color(0.74, 0.54, 0.20), Color(0.40, 0.26, 0.48)
+		Color(0.32, 0.29, 0.25), Color(0.22, 0.27, 0.33), Color(0.72, 0.69, 0.62),
+		Color(0.25, 0.30, 0.24), Color(0.46, 0.38, 0.28), Color(0.38, 0.24, 0.20)
 	]
 	for i in 6:
 		var pivot := Node3D.new()
@@ -531,157 +528,57 @@ func _build_photogrammetry_env() -> void:
 		var gy: float = get_terrain_height(gx, gz)
 		_spawn_gltf(grass_p, env_root, Vector3(gx, gy - 0.02, gz), rng.randf() * TAU, rng.randf_range(1.1, 1.9))
 
-func _build_douglas_fir_forest() -> void:
+func _build_photogrammetry_forest() -> void:
 	var forest := Node3D.new()
-	forest.name = "PNWDouglasFirs"
+	forest.name = "PNWPhotogrammetryConifers"
 	add_child(forest)
 
-	var bark_mat := StandardMaterial3D.new()
-	if ResourceLoader.exists("res://assets/textures/pine_bark.jpg"):
-		bark_mat.albedo_texture = load("res://assets/textures/pine_bark.jpg")
-	else:
-		bark_mat.albedo_color = Color(0.24, 0.16, 0.10)
-	bark_mat.uv1_scale = Vector3(2.0, 5.0, 1.0)
-	bark_mat.roughness = 0.94
-
-	var bough_mat := StandardMaterial3D.new()
-	if ResourceLoader.exists("res://assets/textures/pine_branch.png"):
-		bough_mat.albedo_texture = load("res://assets/textures/pine_branch.png")
-	bough_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
-	bough_mat.alpha_scissor_threshold = 0.35
-	bough_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	bough_mat.roughness = 0.85
-	bough_mat.backlight_enabled = true
-	bough_mat.backlight = Color(0.18, 0.28, 0.10)
-
-	# Build one reusable high-detail Douglas Fir ArrayMesh (bark trunk + 34 drooping needle frond quads)
-	var frond_mesh := QuadMesh.new()
-	frond_mesh.size = Vector2(2.6, 2.8)
-	frond_mesh.material = bough_mat
+	var pine_path: String = "res://assets/models/env/pine_sapling_small/pine_sapling_small_1k.gltf"
+	var fir_path: String = "res://assets/models/env/fir_sapling/fir_sapling_1k.gltf"
 
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 42077
 
+	# Curated hero conifers framing the flight corridor + 31 perimeter woods conifers (38 total)
 	var coords: Array[Vector2] = [
-		Vector2(-7.8, -10.0), Vector2(7.6, -12.0), Vector2(6.5, -23.5),
-		Vector2(-6.8, -33.0), Vector2(7.8, -35.5), Vector2(-4.8, -44.5), Vector2(5.2, -45.0)
+		Vector2(-8.2, -9.5), Vector2(7.9, -11.5), Vector2(7.0, -23.5),
+		Vector2(-7.2, -33.0), Vector2(8.0, -35.5), Vector2(-5.2, -45.0), Vector2(5.4, -45.5)
 	]
-	for i in 47:
-		var angle: float = (float(i) / 47.0) * TAU
-		var rx: float = cos(angle) * rng.randf_range(12.5, 34.0)
-		var rz: float = -22.0 + sin(angle) * rng.randf_range(21.0, 36.0)
-		if absf(rx) < 5.8 and rz > -43.5 and rz < 6.5:
+	for i in 34:
+		var angle: float = (float(i) / 34.0) * TAU + rng.randf_range(-0.08, 0.08)
+		var rx: float = cos(angle) * rng.randf_range(13.0, 32.0)
+		var rz: float = -22.0 + sin(angle) * rng.randf_range(21.0, 34.0)
+		if absf(rx) < 6.2 and rz > -43.5 and rz < 6.5:
+			continue
+		if Vector2(rx + 10.0, rz + 22.0).length() < 5.5:
 			continue
 		coords.append(Vector2(rx, rz))
 
-	for c2: Vector2 in coords:
-		var s: float = rng.randf_range(0.95, 1.72)
+	for idx in coords.size():
+		var c2: Vector2 = coords[idx]
 		var gy: float = get_terrain_height(c2.x, c2.y)
-		var tree := Node3D.new()
-		tree.position = Vector3(c2.x, gy - 0.15, c2.y)
-		tree.rotation.y = rng.randf() * TAU
-
-		var trunk := MeshInstance3D.new()
-		var tm := CylinderMesh.new()
-		tm.top_radius = 0.08 * s
-		tm.bottom_radius = 0.34 * s
-		tm.height = 12.5 * s
-		tm.radial_segments = 10
-		trunk.mesh = tm
-		trunk.material_override = bark_mat
-		trunk.position.y = 6.25 * s
-		tree.add_child(trunk)
-
-		# 8 whorls of 4 drooping, angled alpha-cutout pine bough fronds
-		for w in 8:
-			var t: float = float(w) / 7.0
-			var whorl_y: float = (2.6 + t * 9.6) * s
-			var reach: float = lerpf(1.75, 0.38, t) * s
-			var f_scale: float = lerpf(1.15, 0.38, t) * s
-			var base_ang: float = float(w) * 0.85
-			for b in 4:
-				var ang: float = base_ang + float(b) * (PI * 0.5) + rng.randf_range(-0.22, 0.22)
-				var frond := MeshInstance3D.new()
-				frond.mesh = frond_mesh
-				frond.position = Vector3(cos(ang) * reach * 0.55, whorl_y, sin(ang) * reach * 0.55)
-				frond.rotation = Vector3(deg_to_rad(52.0 + t * 12.0), -ang + PI * 0.5, rng.randf_range(-0.18, 0.18))
-				frond.scale = Vector3(f_scale, f_scale, f_scale)
-				tree.add_child(frond)
-
-		forest.add_child(tree)
-
-func _build_instanced_grass() -> void:
-	var count: int = 5500
-	var mm := MultiMesh.new()
-	mm.transform_format = MultiMesh.TRANSFORM_3D
-	mm.instance_count = count
-
-	var blade := PrismMesh.new()
-	blade.size = Vector3(0.065, 0.32, 0.01)
-	var mat := ShaderMaterial.new()
-	if ResourceLoader.exists("res://shaders/grass_wind.gdshader"):
-		mat.shader = load("res://shaders/grass_wind.gdshader")
-	blade.material = mat
-	mm.mesh = blade
-
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 9001
-	var placed: int = 0
-	for _i in count * 2:
-		if placed >= count:
-			break
-		var gx: float = rng.randf_range(-24.0, 24.0)
-		var gz: float = rng.randf_range(-44.0, -2.0)
-		var path_x: float = sin((gz + 4.0) * 0.16) * 1.45
-		if absf(gx - path_x) < 1.95:
-			continue
-		if Vector2(gx, gz + 40.0).length() < 3.2:
-			continue
-		var gy: float = get_terrain_height(gx, gz)
-		var xf := Transform3D(Basis.IDENTITY.rotated(Vector3.UP, rng.randf() * TAU), Vector3(gx, gy + 0.13, gz))
-		xf = xf.scaled_local(Vector3(rng.randf_range(0.7, 1.3), rng.randf_range(0.65, 1.45), 1.0))
-		mm.set_instance_transform(placed, xf)
-		placed += 1
-	mm.visible_instance_count = placed
-
-	var mmi := MultiMeshInstance3D.new()
-	mmi.name = "BackyardGrass"
-	mmi.multimesh = mm
-	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(mmi)
+		var model_path: String = pine_path if (idx % 2 == 0) else fir_path
+		var scl: float = rng.randf_range(2.6, 5.2)
+		_spawn_gltf(model_path, forest, Vector3(c2.x, gy - 0.12, c2.y), rng.randf() * TAU, scl)
 
 func _build_beacons_and_tether() -> void:
-	_drop_beacon = MeshInstance3D.new()
-	var tm := TorusMesh.new()
-	tm.inner_radius = 0.72; tm.outer_radius = 0.80
-	_drop_beacon.mesh = tm
-	var bmat := StandardMaterial3D.new()
-	bmat.albedo_color = Color(1.0, 0.82, 0.25, 0.82)
-	bmat.emission_enabled = true; bmat.emission = Color(1.0, 0.78, 0.18); bmat.emission_energy_multiplier = 2.4
-	bmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	_drop_beacon.material_override = bmat
-	_drop_beacon.position = Vector3(0.0, 1.85, -38.45)
-	_drop_beacon.rotation.x = PI * 0.5
-	add_child(_drop_beacon)
-
-	_pickup_beam = MeshInstance3D.new()
-	var cm := CylinderMesh.new()
-	cm.top_radius = 0.22; cm.bottom_radius = 0.28; cm.height = 2.2
-	_pickup_beam.mesh = cm
-	var pmat := StandardMaterial3D.new()
-	pmat.albedo_color = Color(0.25, 1.0, 0.65, 0.22)
-	pmat.emission_enabled = true; pmat.emission = Color(0.25, 1.0, 0.65); pmat.emission_energy_multiplier = 2.0
-	pmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	pmat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	_pickup_beam.material_override = pmat
-	add_child(_pickup_beam)
+	# Subtle warm overhead SpotLight3D illuminating the requested supply on the table (no arcade neon tubes)
+	_pickup_spot = SpotLight3D.new()
+	_pickup_spot.name = "SupplyPickupSpot"
+	_pickup_spot.light_color = Color(1.0, 0.90, 0.68)
+	_pickup_spot.light_energy = 4.5
+	_pickup_spot.spot_range = 4.5
+	_pickup_spot.spot_angle = 26.0
+	_pickup_spot.spot_attenuation = 1.6
+	_pickup_spot.rotation_degrees = Vector3(-90.0, 0.0, 0.0)
+	add_child(_pickup_spot)
 
 	_tether_mesh = ImmediateMesh.new()
 	var tether_inst := MeshInstance3D.new()
 	tether_inst.mesh = _tether_mesh
 	var lmat := StandardMaterial3D.new()
-	lmat.albedo_color = Color(0.75, 0.88, 0.96)
-	lmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	lmat.albedo_color = Color(0.18, 0.20, 0.24)
+	lmat.roughness = 0.85
 	tether_inst.material_override = lmat
 	add_child(tether_inst)
 
@@ -717,16 +614,12 @@ func _process(delta: float) -> void:
 	for i in _laundry_pivots.size():
 		_laundry_pivots[i].rotation.x = 0.14 + sin(_time * (2.6 + wind_mag * 0.5) + float(i) * 1.1) * (0.14 + wind_mag * 0.06)
 
-	if _drop_beacon != null:
-		_drop_beacon.rotation.y = _time * 1.3
-		var pulse: float = 1.0 + sin(_time * 4.0) * 0.06
-		_drop_beacon.scale = Vector3(pulse, pulse, pulse)
-
-	if _mission != null and _pickup_beam != null:
-		var show_beam: bool = _drone != null and _drone.carried_item == null and _mission.current_req != null and _mission.current_req.is_on_table
-		_pickup_beam.visible = show_beam
-		if show_beam:
-			_pickup_beam.global_position = _mission.current_req.global_position + Vector3(0.0, 1.05, 0.0)
+	if _mission != null:
+		if _pickup_spot != null:
+			var show_spot: bool = _drone != null and _drone.carried_item == null and _mission.current_req != null and _mission.current_req.is_on_table
+			_pickup_spot.visible = show_spot
+			if show_spot:
+				_pickup_spot.global_position = _mission.current_req.global_position + Vector3(0.0, 1.85, 0.0)
 		var is_rain: bool = (_mission.weather_idx == 1)
 		if _rain_particles != null:
 			_rain_particles.emitting = is_rain
