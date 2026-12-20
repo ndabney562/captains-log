@@ -1,40 +1,161 @@
 extends CanvasLayer
 class_name FPVHud
 
-## Diegetic Betaflight / DJI O3 FPV On-Screen Display (Godot 4)
+## Studio Dark-Glass Betaflight / DJI O3 FPV OSD (Godot 4)
+## Programmatically styles panels, draws live Artificial Horizon + 3D Projected Waypoint Diamond!
 
+@onready var top_bar: PanelContainer = $TopBar
 @onready var telemetry_lbl: Label = $TopBar/TelemetryLabel
 @onready var objective_lbl: Label = $ObjectiveLabel
+@onready var intercom_panel: PanelContainer = $IntercomPanel
 @onready var intercom_title: Label = $IntercomPanel/VBox/HeaderLabel
 @onready var intercom_item: Label = $IntercomPanel/VBox/ItemLabel
 @onready var intercom_quote: Label = $IntercomPanel/VBox/QuoteLabel
 @onready var panic_bar: ProgressBar = $IntercomPanel/VBox/PanicBar
+@onready var bottom_bar: PanelContainer = $BottomBar
 @onready var cargo_lbl: Label = $BottomBar/CargoLabel
 @onready var toast_lbl: Label = $ToastLabel
 
 var _toast_timer: float = 0.0
+var _osd_canvas: Control
+var _pitch: float = 0.0
+var _roll: float = 0.0
+var _wp_pos: Vector2 = Vector2.ZERO
+var _wp_visible: bool = false
+var _wp_label: String = ""
+var _wp_is_pickup: bool = true
+
+func _ready() -> void:
+	_apply_studio_theme()
+	_osd_canvas = Control.new()
+	_osd_canvas.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_osd_canvas.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_osd_canvas.draw.connect(_draw_osd_overlay)
+	add_child(_osd_canvas)
+
+func _make_glass(border_col: Color, radius: int = 8) -> StyleBoxFlat:
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.04, 0.06, 0.09, 0.72)
+	sb.border_color = border_col
+	sb.set_border_width_all(1)
+	sb.set_corner_radius_all(radius)
+	sb.content_margin_left = 14
+	sb.content_margin_right = 14
+	sb.content_margin_top = 8
+	sb.content_margin_bottom = 8
+	return sb
+
+func _apply_studio_theme() -> void:
+	top_bar.add_theme_stylebox_override("panel", _make_glass(Color(0.55, 0.85, 1.0, 0.30)))
+	bottom_bar.add_theme_stylebox_override("panel", _make_glass(Color(0.55, 0.85, 1.0, 0.25)))
+
+	var ic_style := _make_glass(Color(1.0, 0.68, 0.25, 0.55), 10)
+	ic_style.border_width_left = 4
+	intercom_panel.add_theme_stylebox_override("panel", ic_style)
+
+	telemetry_lbl.add_theme_color_override("font_color", Color(0.92, 0.98, 1.0))
+	telemetry_lbl.add_theme_font_size_override("font_size", 14)
+	objective_lbl.add_theme_color_override("font_color", Color(0.42, 1.0, 0.74))
+	objective_lbl.add_theme_font_size_override("font_size", 16)
+	intercom_title.add_theme_color_override("font_color", Color(1.0, 0.72, 0.36))
+	intercom_item.add_theme_color_override("font_color", Color(1.0, 1.0, 1.0))
+	intercom_item.add_theme_font_size_override("font_size", 16)
+	intercom_quote.add_theme_color_override("font_color", Color(0.80, 0.88, 0.94))
+	cargo_lbl.add_theme_color_override("font_color", Color(0.82, 0.94, 1.0))
+	toast_lbl.add_theme_font_size_override("font_size", 17)
+
+	var p_bg := StyleBoxFlat.new()
+	p_bg.bg_color = Color(1, 1, 1, 0.14)
+	p_bg.set_corner_radius_all(4)
+	var p_fill := StyleBoxFlat.new()
+	p_fill.bg_color = Color(0.96, 0.42, 0.24)
+	p_fill.set_corner_radius_all(4)
+	panic_bar.add_theme_stylebox_override("background", p_bg)
+	panic_bar.add_theme_stylebox_override("fill", p_fill)
 
 func _process(delta: float) -> void:
 	if _toast_timer > 0.0:
 		_toast_timer -= delta
 		if _toast_timer <= 0.0:
 			toast_lbl.visible = false
+	_update_3d_waypoint()
+	if _osd_canvas != null:
+		_osd_canvas.queue_redraw()
+
+func _update_3d_waypoint() -> void:
+	var cam := get_viewport().get_camera_3d()
+	var mission := get_node_or_null("../MissionDirector") as MissionDirector
+	var drone := get_node_or_null("../Drone") as DroneController
+	if cam == null or mission == null or drone == null:
+		_wp_visible = false
+		return
+
+	var target_pos: Vector3
+	if drone.carried_item != null:
+		target_pos = Vector3(0.0, 1.9, -38.5)
+		_wp_is_pickup = false
+	elif mission.current_req != null:
+		target_pos = mission.current_req.global_position + Vector3(0.0, 0.4, 0.0)
+		_wp_is_pickup = true
+	else:
+		_wp_visible = false
+		return
+
+	if cam.is_position_behind(target_pos):
+		_wp_visible = false
+		return
+	var screen_p := cam.unproject_position(target_pos)
+	var vp := get_viewport().get_visible_rect().size
+	_wp_pos = Vector2(clampf(screen_p.x, 48.0, vp.x - 48.0), clampf(screen_p.y, 96.0, vp.y - 84.0))
+	var dist_m := int(round(drone.global_position.distance_to(target_pos)))
+	_wp_label = ("AUTO-HOOK %dm" % dist_m) if _wp_is_pickup else ("OUTHOUSE %dm" % dist_m)
+	_wp_visible = true
+
+func _draw_osd_overlay() -> void:
+	var vp := get_viewport().get_visible_rect().size
+	var center := vp * 0.5
+	var col := Color(0.45, 0.98, 0.78, 0.72)
+
+	# Artificial Horizon rotated by roll & shifted by pitch
+	var pitch_px := _pitch * 120.0
+	var cos_r := cos(-_roll)
+	var sin_r := sin(-_roll)
+	var rot := func(v: Vector2) -> Vector2:
+		return center + Vector2(v.x * cos_r - v.y * sin_r, v.x * sin_r + v.y * cos_r)
+
+	_osd_canvas.draw_line(rot.call(Vector2(-72, pitch_px)), rot.call(Vector2(-24, pitch_px)), col, 1.8, true)
+	_osd_canvas.draw_line(rot.call(Vector2(24, pitch_px)), rot.call(Vector2(72, pitch_px)), col, 1.8, true)
+	_osd_canvas.draw_line(rot.call(Vector2(-32, pitch_px - 24)), rot.call(Vector2(-14, pitch_px - 24)), Color(col, 0.45), 1.2, true)
+	_osd_canvas.draw_line(rot.call(Vector2(14, pitch_px - 24)), rot.call(Vector2(32, pitch_px - 24)), Color(col, 0.45), 1.2, true)
+	_osd_canvas.draw_line(rot.call(Vector2(-32, pitch_px + 24)), rot.call(Vector2(-14, pitch_px + 24)), Color(col, 0.45), 1.2, true)
+	_osd_canvas.draw_line(rot.call(Vector2(14, pitch_px + 24)), rot.call(Vector2(32, pitch_px + 24)), Color(col, 0.45), 1.2, true)
+
+	# Fixed Center Boresight
+	_osd_canvas.draw_circle(center, 2.2, Color(1.0, 0.82, 0.30, 0.95))
+	_osd_canvas.draw_line(center + Vector2(-14, 0), center + Vector2(-5, 0), Color(1, 1, 1, 0.85), 1.8)
+	_osd_canvas.draw_line(center + Vector2(5, 0), center + Vector2(14, 0), Color(1, 1, 1, 0.85), 1.8)
+
+	# 3D Projected Waypoint Diamond
+	if _wp_visible:
+		var wc := Color(0.32, 1.0, 0.68, 0.95) if _wp_is_pickup else Color(1.0, 0.82, 0.28, 0.95)
+		var r := 9.0
+		var pts := PackedVector2Array([
+			_wp_pos + Vector2(0, -r), _wp_pos + Vector2(r, 0),
+			_wp_pos + Vector2(0, r), _wp_pos + Vector2(-r, 0), _wp_pos + Vector2(0, -r)
+		])
+		_osd_canvas.draw_polyline(pts, wc, 2.2, true)
+		var font := ThemeDB.fallback_font
+		_osd_canvas.draw_string(font, _wp_pos + Vector2(-42, 24), _wp_label, HORIZONTAL_ALIGNMENT_CENTER, 90, 12, wc)
 
 func update_telemetry(s: Dictionary) -> void:
+	_pitch = float(s.get("pitch", 0.0))
+	_roll = float(s.get("roll", 0.0))
 	var volts := 13.2 + (float(s.get("batt", 100.0)) / 100.0) * 3.6
 	telemetry_lbl.text = "ALT %.1fm  |  SPD %.1fm/s  |  4S %.1fV (%d%%)  |  RSSI %ddBm  |  WIND %.1fm/s  |  MODE: %s  |  %s  |  SCORE %d (x%d)" % [
-		float(s.get("alt", 0.0)),
-		float(s.get("spd", 0.0)),
-		volts,
-		int(s.get("batt", 100.0)),
-		int(s.get("rssi", -38)),
-		float(s.get("wind", 1.2)),
-		str(s.get("mode", "STAB")),
-		str(s.get("weather", "GOLDEN HR")),
-		int(s.get("score", 0)),
-		int(s.get("streak", 1))
+		float(s.get("alt", 0.0)), float(s.get("spd", 0.0)), volts, int(s.get("batt", 100.0)),
+		int(s.get("rssi", -38)), float(s.get("wind", 1.2)), str(s.get("mode", "STAB")),
+		str(s.get("weather", "GOLDEN HR")), int(s.get("score", 0)), int(s.get("streak", 1))
 	]
-
 	intercom_title.text = "● OUTHOUSE RADIO — REQ #%d" % int(s.get("round", 1))
 	intercom_item.text = "%s  (%.2f kg)" % [str(s.get("req_name", "")), float(s.get("req_weight", 0.25))]
 	intercom_quote.text = str(s.get("req_quote", ""))
@@ -42,11 +163,13 @@ func update_telemetry(s: Dictionary) -> void:
 
 	var carrying := str(s.get("carrying", ""))
 	if carrying.is_empty():
-		objective_lbl.text = "1. SWOOP OVER %s ON THE SUPPLY TABLE TO AUTO-HOOK" % str(s.get("req_name", "")).to_upper()
-		cargo_lbl.text = "MAG-WINCH: EMPTY  |  WASD Fly · Mouse/Q/E Turn · Space/C Alt · Shift Boost · F/Click Drop · M Acro · V Cam · T Weather"
+		objective_lbl.text = "1. SWOOP OVER THE GLOWING %s ON THE TABLE TO AUTO-HOOK" % str(s.get("req_name", "")).to_upper()
+		objective_lbl.add_theme_color_override("font_color", Color(0.42, 1.0, 0.74))
+		cargo_lbl.text = "MAG-WINCH: READY  |  WASD Fly · Mouse/Q/E Turn · Space/C Alt · Shift Boost · F/Click Drop · M Acro · V Cam · T Weather"
 	else:
 		objective_lbl.text = "2. DELIVER %s TO THE OUTHOUSE — PRESS [F] OR CLICK TO DROP (CRESCENT VENT = 2x!)" % carrying.to_upper()
-		cargo_lbl.text = "CARRYING: %s (%d%% INTACT)  |  Press [F] or Left Click to Release Winch" % [carrying.to_upper(), int(s.get("integrity", 100))]
+		objective_lbl.add_theme_color_override("font_color", Color(1.0, 0.84, 0.34))
+		cargo_lbl.text = "CARRYING: %s (%d%% INTACT)  |  Click or Press [F] at Outhouse to Release" % [carrying.to_upper(), int(s.get("integrity", 100))]
 
 func show_toast(msg: String, is_alert: bool) -> void:
 	toast_lbl.text = msg

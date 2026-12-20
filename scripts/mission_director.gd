@@ -139,8 +139,8 @@ func _physics_process(delta: float) -> void:
 		"carrying": drone.carried_item.display_name if drone.carried_item != null else "",
 		"integrity": drone.carried_item.integrity if drone.carried_item != null else 100.0,
 		"wind": drone.wind_vector.length(),
-		"pitch": drone.rotation.x,
-		"roll": drone.rotation.z
+		"pitch": drone.pitch_rad,
+		"roll": drone.roll_rad
 	})
 
 func _pick_next_request() -> void:

@@ -7,6 +7,7 @@
 [ext_resource type="Script" uid="uid://bfchpg8s0ie70" path="res://scripts/payload_item.gd" id="5_payload"]
 [ext_resource type="Script" uid="uid://x3hdi5fg5ybc" path="res://scripts/pbr_lookdev_loader.gd" id="6_lookdev"]
 [ext_resource type="Script" uid="uid://ccuacf8aaemkc" path="res://scripts/outhouse_audio.gd" id="7_oh_audio"]
+[ext_resource type="Script" path="res://scripts/homestead_world_builder.gd" id="8_world"]
 
 [sub_resource type="ProceduralSkyMaterial" id="SkyMat_golden"]
 sky_top_color = Color(0.16, 0.34, 0.54, 1)
@@ -308,4 +309,10 @@ table_mesh_path = NodePath("../SupplyTable/TableMesh")
 shed_mesh_path = NodePath("../MetalShed/ShedMesh")
 outhouse_node_path = NodePath("../Outhouse")
 drone_node_path = NodePath("../Drone")
+supply_items_path = NodePath("../SupplyItems")
+
+[node name="HomesteadWorldBuilder" type="Node3D" parent="."]
+script = ExtResource("8_world")
+drone_path = NodePath("../Drone")
+outhouse_path = NodePath("../Outhouse")
 supply_items_path = NodePath("../SupplyItems")
