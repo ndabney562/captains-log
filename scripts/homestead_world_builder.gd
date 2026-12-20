@@ -552,7 +552,9 @@ func _build_photogrammetry_forest() -> void:
 		var angle: float = (float(i) / 34.0) * TAU + rng.randf_range(-0.08, 0.08)
 		var rx: float = cos(angle) * rng.randf_range(13.0, 32.0)
 		var rz: float = -22.0 + sin(angle) * rng.randf_range(21.0, 34.0)
-		if absf(rx) < 6.2 and rz > -43.5 and rz < 6.5:
+		if absf(rx) < 6.8 and rz > -43.5 and rz < 12.0:
+			continue
+		if rz > -8.0 and absf(rx) < 15.0:
 			continue
 		if Vector2(rx + 10.0, rz + 22.0).length() < 5.5:
 			continue
@@ -570,7 +572,7 @@ func _build_photogrammetry_forest() -> void:
 		var a2: float = (float(j) / 24.0) * TAU + rng.randf_range(-0.06, 0.06)
 		var ox: float = cos(a2) * rng.randf_range(27.0, 44.0)
 		var oz: float = -24.0 + sin(a2) * rng.randf_range(27.0, 44.0)
-		if oz > 8.0 and absf(ox) < 12.0:
+		if oz > -8.0 and absf(ox) < 16.0:
 			continue
 		var ogy: float = get_terrain_height(ox, oz)
 		var m2: String = fir_path if (j % 2 == 0) else pine_path
