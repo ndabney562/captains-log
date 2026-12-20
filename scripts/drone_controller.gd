@@ -21,10 +21,10 @@ enum CameraMode { CHASE, FPV, DROP_CAM }
 @export var dry_mass_kg: float = 1.15
 @export var max_tilt_deg: float = 16.0
 @export var boost_tilt_deg: float = 22.0
-@export var max_horiz_speed: float = 7.8
-@export var boost_multiplier: float = 1.52
-@export var climb_speed: float = 4.2
-@export var yaw_rate_rad: float = 1.85
+@export var max_horiz_speed: float = 8.4
+@export var boost_multiplier: float = 1.60
+@export var climb_speed: float = 4.5
+@export var yaw_rate_rad: float = 1.95
 @export var mouse_sensitivity: float = 0.0020
 @export var base_fov: float = 82.0
 
@@ -35,7 +35,7 @@ enum CameraMode { CHASE, FPV, DROP_CAM }
 
 @export_group("Winch & Battery")
 @export var winch_length: float = 0.65
-@export var auto_hook_radius: float = 2.35
+@export var auto_hook_radius: float = 3.0
 @export var battery_drain_base: float = 0.18
 
 var is_acro: bool = false
@@ -89,6 +89,8 @@ var _prop_wash: GPUParticles3D
 var _drop_ring: MeshInstance3D
 var _drop_ring_mat: StandardMaterial3D
 var _arc_beads: Array[MeshInstance3D] = []
+var _tp_ribbon: Array[MeshInstance3D] = []
+var _tp_pts: Array[Vector3] = []
 var _was_on_target: bool = false
 var _lock_ping_cd: float = 0.0
 
@@ -112,6 +114,7 @@ func _ready() -> void:
 	_build_studio_drone_rig()
 	_build_prop_wash_particles()
 	_build_ballistic_drop_ring()
+	_build_tp_ribbon()
 	is_mobile_device = OS.has_feature("mobile") or OS.has_feature("ios") or OS.has_feature("android") or OS.has_feature("web_ios") or OS.has_feature("web_android")
 	_apply_camera_mode()
 	if not is_mobile_device:
@@ -335,6 +338,22 @@ func _build_ballistic_drop_ring() -> void:
 		add_child(bead)
 		_arc_beads.append(bead)
 
+func _build_tp_ribbon() -> void:
+	var rm := BoxMesh.new()
+	rm.size = Vector3(0.11, 0.015, 0.36)
+	var rmat := StandardMaterial3D.new()
+	rmat.albedo_color = Color(0.98, 0.97, 0.94)
+	rmat.roughness = 0.92
+	for _i: int in 10:
+		var seg := MeshInstance3D.new()
+		seg.top_level = true
+		seg.visible = false
+		seg.mesh = rm
+		seg.material_override = rmat
+		add_child(seg)
+		_tp_ribbon.append(seg)
+		_tp_pts.append(Vector3.ZERO)
+
 func _apply_angular_locks() -> void:
 	axis_lock_angular_x = not is_acro
 	axis_lock_angular_y = not is_acro
@@ -499,6 +518,7 @@ func _physics_process(delta: float) -> void:
 
 	if carried_item != null:
 		_step_carried_payload(delta)
+	_update_tp_ribbon(delta)
 	_update_ballistic_drop_ring()
 
 	# Rear LED reactive color (Emerald charging -> Gold target lock -> Cyan boost -> Red cruise)
@@ -599,6 +619,32 @@ func _step_carried_payload(delta: float) -> void:
 
 	var bank_deg: float = 0.0 if upgrade_gyro_winch else rad_to_deg(maxf(absf(pitch_rad), absf(roll_rad)))
 	carried_item.tick_carried(delta, bank_deg, is_raining and not upgrade_waterproof)
+
+func _update_tp_ribbon(delta: float) -> void:
+	var show_tp: bool = (carried_item != null and carried_item.item_id == "tp")
+	if not show_tp:
+		for seg: MeshInstance3D in _tp_ribbon:
+			seg.visible = false
+		return
+	var anchor: Vector3 = carried_item.global_position
+	if not _tp_ribbon[0].visible:
+		for i: int in _tp_pts.size():
+			_tp_pts[i] = anchor - Vector3(0.0, 0.0, float(i) * 0.25)
+	_tp_pts[0] = anchor
+	for i: int in range(1, _tp_pts.size()):
+		var flutter := Vector3(sin(_time * 14.0 + float(i) * 0.9) * 0.14, -0.06, cos(_time * 11.0 + float(i)) * 0.08)
+		var target_p: Vector3 = _tp_pts[i - 1] + (wind_vector * 0.18 + flutter) * delta * 6.0
+		var diff: Vector3 = _tp_pts[i] - _tp_pts[i - 1]
+		if diff.length() > 0.34:
+			diff = diff.normalized() * 0.34
+		_tp_pts[i] = (_tp_pts[i - 1] + diff).lerp(target_p, clampf(delta * 10.0, 0.0, 1.0))
+		var seg: MeshInstance3D = _tp_ribbon[i]
+		seg.visible = true
+		seg.global_position = (_tp_pts[i - 1] + _tp_pts[i]) * 0.5
+		var dir: Vector3 = _tp_pts[i] - _tp_pts[i - 1]
+		if dir.length_squared() > 0.0004:
+			seg.look_at(_tp_pts[i], Vector3.UP)
+	_tp_ribbon[0].visible = false
 
 func _update_ballistic_drop_ring() -> void:
 	if _drop_ring == null:

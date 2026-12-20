@@ -100,6 +100,8 @@ var _trick_roof_skim: bool = false
 var _trick_low_razor: bool = false
 var _trick_windmill: bool = false
 var _trick_hawk: bool = false
+var _trick_grill: bool = false
+var _trick_dad: bool = false
 var is_rush_mode: bool = false
 var is_story_mode: bool = true
 var rush_time_left: float = 90.0
@@ -158,6 +160,12 @@ func _ready() -> void:
 	throne.crisis_triggered.connect(_on_throne_crisis)
 	throne.strain_redlined.connect(_on_throne_redline)
 	throne.session_completed.connect(_on_throne_session_completed)
+	throne.door_kicked.connect(_on_door_kicked)
+	throne.excuse_sent.connect(_on_excuse_sent)
+	throne.inlaw_alert.connect(func(msg: String) -> void:
+		if sfx != null: sfx.play_alert()
+		if haptics != null: haptics.pulse_alert()
+		toast_requested.emit(msg, true))
 
 	_build_objective_beacon()
 	_apply_weather(0)
@@ -256,6 +264,18 @@ func _on_throne_redline() -> void:
 		haptics.pulse_alert()
 	toast_requested.emit("OVER-STRAINED! Breathe to cool down before pushing!", true)
 
+func _on_door_kicked(bonus_pts: int) -> void:
+	score += bonus_pts
+	if sfx != null: sfx.play_stunt()
+	if haptics != null: haptics.pulse_stunt()
+	stunt_triggered.emit("DOOR KICKED SHUT! \"JUST A SEC!\"", "+%d COVER" % bonus_pts, Color(0.32, 1.0, 0.68))
+
+func _on_excuse_sent(bonus_pts: int, excuse_text: String) -> void:
+	score += bonus_pts
+	if sfx != null: sfx.play_pickup()
+	if haptics != null: haptics.pulse_hook()
+	stunt_triggered.emit("SENT: \"%s\"" % excuse_text, "+%d COVER" % bonus_pts, Color(0.36, 0.88, 1.0))
+
 func _on_throne_session_completed(entry: Dictionary) -> void:
 	var meal_mult: float = float(entry.get("mult", 1.0))
 	var bonus: int = int(round(500.0 * meal_mult + float(entry.get("composure", 100)) * 4.0))
@@ -284,9 +304,16 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("cycle_weather"):
 		_apply_weather((weather_idx + 1) % 3)
 	if event is InputEventKey and event.pressed and not event.echo:
-		if throne != null and throne.is_active and throne.waiting_for_supply and (event.keycode == KEY_F or event.keycode == KEY_ENTER):
-			launch_drone_from_throne()
-			return
+		if throne != null and throne.is_active:
+			if throne.waiting_for_supply and (event.keycode == KEY_F or event.keycode == KEY_ENTER):
+				launch_drone_from_throne()
+				return
+			if throne.door_knock_active and (event.keycode == KEY_K or event.keycode == KEY_D):
+				throne.kick_door_shut()
+				return
+			if throne.text_alert_active and event.keycode == KEY_T:
+				throne.send_excuse_reply()
+				return
 		if event.keycode == KEY_R and (throne == null or not throne.is_active):
 			if drone != null:
 				if drone.carried_item != null:
@@ -339,6 +366,8 @@ func _physics_process(delta: float) -> void:
 				_trick_low_razor = false
 				_trick_windmill = false
 				_trick_hawk = false
+				_trick_grill = false
+				_trick_dad = false
 				_run_bonus_pts = 0
 				if sfx != null: sfx.play_pickup()
 				if haptics != null: haptics.pulse_hook()
@@ -369,10 +398,26 @@ func _physics_process(delta: float) -> void:
 				if sfx != null: sfx.play_stunt()
 				stunt_triggered.emit("WINDMILL SLALOM", "+200 STYLE", Color(1.0, 0.56, 0.92))
 			var wb_h := get_node_or_null("../HomesteadWorldBuilder") as HomesteadWorldBuilder
-			if not _trick_hawk and wb_h != null and dp.distance_to(wb_h.get_hawk_position()) < 4.8 and spd > 4.0:
-				_trick_hawk = true; _run_bonus_pts += 250; score += 250; landed_stunt = true
-				if sfx != null: sfx.play_stunt()
-				stunt_triggered.emit("HAWK ESCORT", "+250 STYLE", Color(1.0, 0.86, 0.34))
+			if wb_h != null:
+				if not _trick_hawk and dp.distance_to(wb_h.get_hawk_position()) < 4.8 and spd > 4.0:
+					_trick_hawk = true; _run_bonus_pts += 250; score += 250; landed_stunt = true
+					if sfx != null: sfx.play_stunt()
+					stunt_triggered.emit("HAWK ESCORT", "+250 STYLE", Color(1.0, 0.86, 0.34))
+				if wb_h.check_gnome_bonk(dp, drone.linear_velocity):
+					_run_bonus_pts += 200; score += 200; landed_stunt = true
+					if throne != null: throne.add_inlaw_suspicion(12.0)
+					if sfx != null: sfx.play_stunt()
+					stunt_triggered.emit("PRIZED GNOME LAUNCHED!", "+200 CHAOS · SUSPICION +12%", Color(1.0, 0.42, 0.32))
+				if not _trick_grill and dp.distance_to(wb_h.get_grill_position()) < 2.9:
+					_trick_grill = true; _run_bonus_pts += 250; score += 250; landed_stunt = true
+					if throne != null: throne.add_inlaw_suspicion(16.0)
+					if sfx != null: sfx.play_stunt()
+					stunt_triggered.emit("SMOKER ASH BLAST! BIG DAVE'S FURIOUS!", "+250 CHAOS · SUSPICION +16%", Color(1.0, 0.56, 0.18))
+				if not _trick_dad and dp.distance_to(wb_h.get_dad_position() + Vector3(0.0, 1.4, 0.0)) < 2.8:
+					_trick_dad = true; _run_bonus_pts += 180; score += 180; landed_stunt = true
+					if throne != null: throne.add_inlaw_suspicion(14.0)
+					if sfx != null: sfx.play_stunt()
+					stunt_triggered.emit("BUZZED DAD-IN-LAW!", "+180 CHAOS · SUSPICION +14%", Color(1.0, 0.78, 0.24))
 			if landed_stunt and haptics != null:
 				haptics.pulse_stunt()
 			if landed_stunt and _stunt_chatter_cd <= 0.0:
@@ -424,6 +469,14 @@ func _physics_process(delta: float) -> void:
 		"throne_waiting": throne.waiting_for_supply if throne != null else false,
 		"throne_next_ms": throne.get_next_milestone_pct() if throne != null else 100.0,
 		"throne_meal": str(throne.get_current_meal().get("name", "")) if throne != null else "",
+		"inlaw_suspicion": throne.inlaw_suspicion_pct if throne != null else 0.0,
+		"door_knock_active": throne.door_knock_active if throne != null else false,
+		"door_knock_quote": throne.door_knock_quote if throne != null else "",
+		"door_knock_timer": throne.door_knock_timer if throne != null else 0.0,
+		"text_alert_active": throne.text_alert_active if throne != null else false,
+		"text_sender": throne.text_sender if throne != null else "",
+		"text_body": throne.text_body if throne != null else "",
+		"text_excuse": throne.text_excuse if throne != null else "",
 		"alt": drone.agl_height,
 		"spd": drone.linear_velocity.length(),
 		"batt": drone.battery_pct,

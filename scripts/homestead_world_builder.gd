@@ -20,6 +20,11 @@ var _windsock_segs: Array[Node3D] = []
 var _hawk_root: Node3D
 var _hawk_wing_l: Node3D
 var _hawk_wing_r: Node3D
+var _dad_root: Node3D
+var _dog_root: Node3D
+var _gnomes: Array[RigidBody3D] = []
+var _gnome_bonked: Array[bool] = []
+var _grill_pos: Vector3 = Vector3(5.4, 0.9, -14.2)
 var _fireflies: GPUParticles3D
 var _sun_motes: GPUParticles3D
 var _pickup_spot: SpotLight3D
@@ -74,6 +79,7 @@ func _ready() -> void:
 	_build_homestead_windsock(wood_mat)
 	_build_photogrammetry_env()
 	_build_photogrammetry_forest()
+	_build_inlaw_bbq_party(wood_mat)
 	_build_beacons_and_tether()
 	_build_rain_particles()
 	_build_living_sky_and_atmosphere()
@@ -835,6 +841,174 @@ func get_hawk_position() -> Vector3:
 		return _hawk_root.global_position
 	return Vector3(0.0, 999.0, 0.0)
 
+func get_dad_position() -> Vector3:
+	if _dad_root != null:
+		return _dad_root.global_position
+	return Vector3(999.0, 0.0, 0.0)
+
+func get_grill_position() -> Vector3:
+	return _grill_pos
+
+func check_gnome_bonk(drone_pos: Vector3, drone_vel: Vector3) -> bool:
+	for i: int in _gnomes.size():
+		if _gnome_bonked[i]:
+			continue
+		var g: RigidBody3D = _gnomes[i]
+		if g != null and drone_pos.distance_to(g.global_position) < 2.25:
+			_gnome_bonked[i] = true
+			var launch: Vector3 = (g.global_position - drone_pos).normalized() * 8.5 + Vector3(0.0, 6.5, 0.0) + drone_vel * 0.45
+			g.apply_central_impulse(launch)
+			g.apply_torque_impulse(Vector3(randf_range(-4.0, 4.0), randf_range(-4.0, 4.0), randf_range(-4.0, 4.0)))
+			return true
+	return false
+
+func _build_inlaw_bbq_party(wood_mat: StandardMaterial3D) -> void:
+	var bbq := Node3D.new()
+	bbq.name = "InLawBackyardBBQ"
+	add_child(bbq)
+
+	var iron_mat := StandardMaterial3D.new()
+	iron_mat.albedo_color = Color(0.11, 0.11, 0.13); iron_mat.metallic = 0.78; iron_mat.roughness = 0.42
+	var coal_mat := StandardMaterial3D.new()
+	coal_mat.albedo_color = Color(1.0, 0.34, 0.08); coal_mat.emission_enabled = true
+	coal_mat.emission = Color(1.0, 0.32, 0.06); coal_mat.emission_energy_multiplier = 3.8
+	var red_mat := StandardMaterial3D.new()
+	red_mat.albedo_color = Color(0.88, 0.16, 0.14); red_mat.roughness = 0.72
+	var white_mat := StandardMaterial3D.new()
+	white_mat.albedo_color = Color(0.96, 0.95, 0.92); white_mat.roughness = 0.80
+	var blue_mat := StandardMaterial3D.new()
+	blue_mat.albedo_color = Color(0.16, 0.40, 0.82); blue_mat.roughness = 0.75
+	var skin_mat := StandardMaterial3D.new()
+	skin_mat.albedo_color = Color(0.92, 0.74, 0.60); skin_mat.roughness = 0.85
+	var gold_fur := StandardMaterial3D.new()
+	gold_fur.albedo_color = Color(0.86, 0.62, 0.28); gold_fur.roughness = 0.92
+
+	# 1. Big Dave's Barrel Smoker Grill + Glowing Coals + Rising BBQ Smoke
+	var gx: float = 5.4; var gz: float = -14.2
+	var gy: float = get_terrain_height(gx, gz)
+	_grill_pos = Vector3(gx, gy + 1.0, gz)
+	var barrel := MeshInstance3D.new()
+	var bm := CylinderMesh.new(); bm.top_radius = 0.42; bm.bottom_radius = 0.42; bm.height = 1.25
+	barrel.mesh = bm; barrel.material_override = iron_mat
+	barrel.position = Vector3(gx, gy + 0.96, gz); barrel.rotation.z = PI * 0.5
+	bbq.add_child(barrel)
+	var coals := MeshInstance3D.new()
+	var cm := BoxMesh.new(); cm.size = Vector3(1.05, 0.08, 0.55)
+	coals.mesh = cm; coals.material_override = coal_mat
+	coals.position = Vector3(gx, gy + 1.22, gz)
+	bbq.add_child(coals)
+	for lx: float in [-0.45, 0.45]:
+		for lz: float in [-0.26, 0.26]:
+			var leg := MeshInstance3D.new()
+			var lm := CylinderMesh.new(); lm.top_radius = 0.03; lm.bottom_radius = 0.03; lm.height = 0.95
+			leg.mesh = lm; leg.material_override = iron_mat
+			leg.position = Vector3(gx + lx, gy + 0.48, gz + lz)
+			bbq.add_child(leg)
+	var bbq_smoke := GPUParticles3D.new()
+	bbq_smoke.amount = 36; bbq_smoke.lifetime = 2.8
+	bbq_smoke.position = Vector3(gx, gy + 1.38, gz)
+	var spm := ParticleProcessMaterial.new()
+	spm.direction = Vector3(0.15, 1.0, 0.0); spm.spread = 22.0
+	spm.initial_velocity_min = 0.8; spm.initial_velocity_max = 1.6
+	spm.gravity = Vector3(0.1, 0.3, 0.0); spm.scale_min = 0.5; spm.scale_max = 1.9
+	bbq_smoke.process_material = spm
+	var puff := SphereMesh.new(); puff.radius = 0.20; puff.height = 0.40
+	var pmat := StandardMaterial3D.new()
+	pmat.albedo_color = Color(0.88, 0.86, 0.84, 0.28); pmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	pmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	puff.material = pmat; bbq_smoke.draw_pass_1 = puff
+	bbq.add_child(bbq_smoke)
+
+	# 2. Checkered Catering Picnic Table & Cooler
+	var tx: float = 5.6; var tz: float = -10.4; var ty: float = get_terrain_height(tx, tz)
+	var tabletop := MeshInstance3D.new()
+	var ttm := BoxMesh.new(); ttm.size = Vector3(2.2, 0.14, 1.1)
+	tabletop.mesh = ttm; tabletop.material_override = red_mat
+	tabletop.position = Vector3(tx, ty + 0.82, tz)
+	bbq.add_child(tabletop)
+	var stripe := MeshInstance3D.new()
+	var stm := BoxMesh.new(); stm.size = Vector3(2.22, 0.15, 0.34)
+	stripe.mesh = stm; stripe.material_override = white_mat
+	stripe.position = Vector3(tx, ty + 0.82, tz)
+	bbq.add_child(stripe)
+	var cooler := MeshInstance3D.new()
+	var clm := BoxMesh.new(); clm.size = Vector3(0.68, 0.45, 0.44)
+	cooler.mesh = clm; cooler.material_override = blue_mat
+	cooler.position = Vector3(tx - 0.55, ty + 1.12, tz)
+	bbq.add_child(cooler)
+
+	# 3. Festive Warm Backyard String Lights along the Party Corridor
+	var bulb_mat := StandardMaterial3D.new()
+	bulb_mat.albedo_color = Color(1.0, 0.90, 0.52); bulb_mat.emission_enabled = true
+	bulb_mat.emission = Color(1.0, 0.82, 0.36); bulb_mat.emission_energy_multiplier = 3.6
+	var bulb_mesh := SphereMesh.new(); bulb_mesh.radius = 0.08; bulb_mesh.height = 0.16
+	var posts: Array[Vector3] = [Vector3(-5.6, 3.6, -0.7), Vector3(5.6, 3.6, -0.7), Vector3(6.2, 3.3, -12.5), Vector3(-6.2, 3.3, -12.5)]
+	for pi: int in range(posts.size() - 1):
+		var a: Vector3 = posts[pi]; var b: Vector3 = posts[pi + 1]
+		for bi: int in 7:
+			var t: float = float(bi + 1) / 8.0
+			var p: Vector3 = a.lerp(b, t) - Vector3(0.0, sin(t * PI) * 0.55, 0.0)
+			var bulb := MeshInstance3D.new(); bulb.mesh = bulb_mesh; bulb.material_override = bulb_mat
+			bulb.position = p; bbq.add_child(bulb)
+	for side_p: Vector3 in [Vector3(6.2, 0.0, -12.5), Vector3(-6.2, 0.0, -12.5)]:
+		var py: float = get_terrain_height(side_p.x, side_p.z)
+		var sp := MeshInstance3D.new()
+		var spm2 := CylinderMesh.new(); spm2.top_radius = 0.06; spm2.bottom_radius = 0.07; spm2.height = 3.5
+		sp.mesh = spm2; sp.material_override = wood_mat
+		sp.position = Vector3(side_p.x, py + 1.7, side_p.z); bbq.add_child(sp)
+
+	# 4. Three Physics-Knockable Prized Lawn Gnomes
+	var gnome_spots: Array[Vector2] = [Vector2(-3.8, -11.5), Vector2(3.6, -21.5), Vector2(-3.5, -31.5)]
+	for gs: Vector2 in gnome_spots:
+		var ggy: float = get_terrain_height(gs.x, gs.y)
+		var grb := RigidBody3D.new()
+		grb.mass = 0.85
+		grb.position = Vector3(gs.x, ggy + 0.42, gs.y)
+		var gcol := CollisionShape3D.new()
+		var gsh := CapsuleShape3D.new(); gsh.radius = 0.22; gsh.height = 0.78
+		gcol.shape = gsh; grb.add_child(gcol)
+		var coat := MeshInstance3D.new()
+		var gcm := CylinderMesh.new(); gcm.top_radius = 0.16; gcm.bottom_radius = 0.21; gcm.height = 0.42
+		coat.mesh = gcm; coat.material_override = blue_mat; coat.position = Vector3(0.0, -0.14, 0.0); grb.add_child(coat)
+		var head := MeshInstance3D.new()
+		var ghm := SphereMesh.new(); ghm.radius = 0.14; ghm.height = 0.28
+		head.mesh = ghm; head.material_override = skin_mat; head.position = Vector3(0.0, 0.16, 0.0); grb.add_child(head)
+		var beard := MeshInstance3D.new()
+		var gbm := CylinderMesh.new(); gbm.top_radius = 0.0; gbm.bottom_radius = 0.12; gbm.height = 0.22
+		beard.mesh = gbm; beard.material_override = white_mat; beard.position = Vector3(0.0, 0.05, -0.11); beard.rotation.x = PI; grb.add_child(beard)
+		var hat := MeshInstance3D.new()
+		var ghat := CylinderMesh.new(); ghat.top_radius = 0.0; ghat.bottom_radius = 0.15; ghat.height = 0.34
+		hat.mesh = ghat; hat.material_override = red_mat; hat.position = Vector3(0.0, 0.40, 0.0); grb.add_child(hat)
+		bbq.add_child(grb)
+		_gnomes.append(grb)
+		_gnome_bonked.append(false)
+
+	# 5. Patrolling Father-in-Law ("Big Dave") in Hawaiian BBQ Shirt & White Apron
+	_dad_root = Node3D.new(); _dad_root.name = "BigDaveInLaw"
+	var d_torso := MeshInstance3D.new()
+	var dtm := CapsuleMesh.new(); dtm.radius = 0.32; dtm.height = 0.92
+	d_torso.mesh = dtm; d_torso.material_override = red_mat; d_torso.position = Vector3(0.0, 1.05, 0.0); _dad_root.add_child(d_torso)
+	var d_apron := MeshInstance3D.new()
+	var dam := BoxMesh.new(); dam.size = Vector3(0.46, 0.65, 0.12)
+	d_apron.mesh = dam; d_apron.material_override = white_mat; d_apron.position = Vector3(0.0, 0.96, 0.28); _dad_root.add_child(d_apron)
+	var d_head := MeshInstance3D.new()
+	var dhm := SphereMesh.new(); dhm.radius = 0.21; dhm.height = 0.42
+	d_head.mesh = dhm; d_head.material_override = skin_mat; d_head.position = Vector3(0.0, 1.66, 0.0); _dad_root.add_child(d_head)
+	var d_legs := MeshInstance3D.new()
+	var dlm := BoxMesh.new(); dlm.size = Vector3(0.42, 0.62, 0.26)
+	d_legs.mesh = dlm; d_legs.material_override = blue_mat; d_legs.position = Vector3(0.0, 0.34, 0.0); _dad_root.add_child(d_legs)
+	bbq.add_child(_dad_root)
+
+	# 6. Family Golden Retriever ("Barnaby") Trotting Near the Porch
+	_dog_root = Node3D.new(); _dog_root.name = "BarnabyDog"
+	var dog_b := MeshInstance3D.new()
+	var dogm := BoxMesh.new(); dogm.size = Vector3(0.32, 0.28, 0.68)
+	dog_b.mesh = dogm; dog_b.material_override = gold_fur; dog_b.position = Vector3(0.0, 0.36, 0.0); _dog_root.add_child(dog_b)
+	var dog_h := MeshInstance3D.new()
+	var doghm := SphereMesh.new(); doghm.radius = 0.16; doghm.height = 0.30
+	dog_h.mesh = doghm; dog_h.material_override = gold_fur; dog_h.position = Vector3(0.0, 0.52, 0.34); _dog_root.add_child(dog_h)
+	bbq.add_child(_dog_root)
+
 func _build_living_sky_and_atmosphere() -> void:
 	# Circling PNW Red-Tailed Hawk soaring high over the conifer valley
 	_hawk_root = Node3D.new()
@@ -962,6 +1136,18 @@ func _process(delta: float) -> void:
 			_fireflies.emitting = (_mission.weather_idx == 2)
 		if _sun_motes != null:
 			_sun_motes.emitting = (_mission.weather_idx == 0)
+	if _dad_root != null:
+		var dx: float = 3.2 + sin(_time * 0.55) * 2.4
+		var dz: float = -15.5 + cos(_time * 0.42) * 3.8
+		var dy: float = get_terrain_height(dx, dz)
+		_dad_root.position = Vector3(dx, dy + absf(sin(_time * 6.5)) * 0.06, dz)
+		_dad_root.rotation.y = atan2(cos(_time * 0.55) * 2.4 * 0.55, -sin(_time * 0.42) * 3.8 * 0.42)
+	if _dog_root != null:
+		var bx: float = -2.2 + cos(_time * 1.1) * 3.2
+		var bz: float = -6.5 + sin(_time * 1.1) * 2.4
+		var by: float = get_terrain_height(bx, bz)
+		_dog_root.position = Vector3(bx, by + absf(sin(_time * 12.0)) * 0.09, bz)
+		_dog_root.rotation.y = atan2(-sin(_time * 1.1), cos(_time * 1.1))
 	if _hawk_root != null:
 		var ha: float = _time * 0.38
 		var hx: float = cos(ha) * 14.5

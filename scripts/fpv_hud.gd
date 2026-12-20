@@ -37,6 +37,7 @@ var _throne_composure: float = 100.0
 var _throne_waiting: bool = false
 var _throne_next_ms: float = 35.0
 var _throne_meal: String = ""
+var _inlaw_susp: float = 0.0
 var _batt_pct: float = 100.0
 var _score_cur: int = 0
 var _streak_cur: int = 1
@@ -60,6 +61,8 @@ var _stunt_timer: float = 0.0
 var _throne_ui: Control
 var _throne_btn: Button
 var _throne_crisis_lbl: Label
+var _knock_btn: Button
+var _text_btn: Button
 
 # Menu & Meal Selector
 var _menu_overlay: ColorRect
@@ -211,6 +214,32 @@ func _build_throne_room_ui() -> void:
 	)
 	_throne_ui.add_child(_throne_btn)
 
+	_knock_btn = Button.new()
+	_knock_btn.set_anchors_preset(Control.PRESET_CENTER)
+	_knock_btn.offset_left = -210.0; _knock_btn.offset_right = 210.0
+	_knock_btn.offset_top = -36.0; _knock_btn.offset_bottom = 36.0
+	_knock_btn.visible = false
+	_knock_btn.add_theme_font_size_override("font_size", 16)
+	_style_button(_knock_btn, Color(0.86, 0.18, 0.16, 0.96), Color(1.0, 0.62, 0.36, 1.0), Color(1, 1, 1), 16)
+	_knock_btn.pressed.connect(func() -> void:
+		var md := get_node_or_null("../MissionDirector") as MissionDirector
+		if md != null and md.throne != null: md.throne.kick_door_shut()
+	)
+	_throne_ui.add_child(_knock_btn)
+
+	_text_btn = Button.new()
+	_text_btn.set_anchors_preset(Control.PRESET_CENTER)
+	_text_btn.offset_left = -235.0; _text_btn.offset_right = 235.0
+	_text_btn.offset_top = -44.0; _text_btn.offset_bottom = 44.0
+	_text_btn.visible = false
+	_text_btn.add_theme_font_size_override("font_size", 14)
+	_style_button(_text_btn, Color(0.10, 0.36, 0.68, 0.96), Color(0.45, 0.85, 1.0, 1.0), Color(1, 1, 1), 16)
+	_text_btn.pressed.connect(func() -> void:
+		var md := get_node_or_null("../MissionDirector") as MissionDirector
+		if md != null and md.throne != null: md.throne.send_excuse_reply()
+	)
+	_throne_ui.add_child(_text_btn)
+
 func _process(delta: float) -> void:
 	if _toast_timer > 0.0:
 		_toast_timer -= delta
@@ -350,6 +379,7 @@ func update_telemetry(s: Dictionary) -> void:
 	_throne_waiting = bool(s.get("throne_waiting", false))
 	_throne_next_ms = float(s.get("throne_next_ms", 100.0))
 	_throne_meal = str(s.get("throne_meal", ""))
+	_inlaw_susp = float(s.get("inlaw_suspicion", 0.0))
 
 	_batt_pct = float(s.get("batt", 100.0))
 	_score_cur = int(s.get("score", 0))
@@ -378,11 +408,21 @@ func update_telemetry(s: Dictionary) -> void:
 			_throne_btn.text = "LAUNCH DRONE RESCUE →"
 			_style_button(_throne_btn, Color(0.86, 0.54, 0.08, 0.96), Color(1.0, 0.86, 0.34, 1.0), Color(0.06, 0.05, 0.02), 18)
 		else:
-			objective_lbl.text = "THRONE ROOM · DIGNITY %d%%" % int(round(_throne_composure))
-			objective_lbl.add_theme_color_override("font_color", Color(0.45, 1.0, 0.74))
+			objective_lbl.text = "DIGNITY %d%%  ·  IN-LAW SUSPICION %d%%" % [int(round(_throne_composure)), int(round(_inlaw_susp))]
+			objective_lbl.add_theme_color_override("font_color", Color(1.0, 0.42, 0.36) if _inlaw_susp >= 60.0 else Color(0.45, 1.0, 0.74))
 			_throne_crisis_lbl.visible = false
 			_throne_btn.text = "HOLD TO PUSH" if _is_mobile else "HOLD TO PUSH  [SPACE]"
 			_style_button(_throne_btn, Color(0.12, 0.54, 0.36, 0.94), Color(0.36, 1.0, 0.68, 0.94), Color(1, 1, 1), 18)
+		var knock_on: bool = bool(s.get("door_knock_active", false))
+		if _knock_btn != null:
+			_knock_btn.visible = knock_on and not _throne_waiting
+			if knock_on:
+				_knock_btn.text = "%s\nTAP TO KICK DOOR SHUT! [K] (%.1fs)" % [str(s.get("door_knock_quote", "")), float(s.get("door_knock_timer", 0.0))]
+		var text_on: bool = bool(s.get("text_alert_active", false))
+		if _text_btn != null:
+			_text_btn.visible = text_on and not _throne_waiting and not knock_on
+			if text_on:
+				_text_btn.text = "TEXT FROM %s: \"%s\"\nTAP TO REPLY: \"%s\" [T] (%.1fs)" % [str(s.get("text_sender", "")).to_upper(), str(s.get("text_body", "")), str(s.get("text_excuse", "")), float(s.get("text_alert_timer", 0.0))]
 		return
 
 	intercom_title.text = "● OUTHOUSE RADIO — REQ #%d" % int(s.get("round", 1))
@@ -504,14 +544,14 @@ func _build_menu_overlay() -> void:
 	card.add_child(vb)
 
 	_menu_title = Label.new()
-	_menu_title.text = "CAPTAIN'S LOG"
+	_menu_title.text = "CAPTAIN'S LOG: IN-LAW BBQ"
 	_menu_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_menu_title.add_theme_font_size_override("font_size", 30)
+	_menu_title.add_theme_font_size_override("font_size", 28)
 	_menu_title.add_theme_color_override("font_color", Color(1.0, 0.82, 0.30))
 	vb.add_child(_menu_title)
 
 	_menu_sub = Label.new()
-	_menu_sub.text = "Choose Your Pre-Outhouse Meal — Then Survive the Session!"
+	_menu_sub.text = "Survive Big Dave's Backyard BBQ from the Outhouse — Protect Your Cover!"
 	_menu_sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_menu_sub.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_menu_sub.add_theme_font_size_override("font_size", 13)
@@ -522,7 +562,7 @@ func _build_menu_overlay() -> void:
 	_meal_row = HBoxContainer.new()
 	_meal_row.add_theme_constant_override("separation", 8)
 	vb.add_child(_meal_row)
-	var meal_labels: Array[String] = ["Trail Mix\n1.0× CHILL", "Gas Sushi\n1.5× RISKY", "3-Alarm Chili\n2.2× CHAOS"]
+	var meal_labels: Array[String] = ["Dad's Brisket\n1.0× CHILL", "Gas Sushi\n1.5× RISKY", "5-Alarm Chili\n2.2× CHAOS"]
 	for mi: int in 3:
 		var mb := Button.new()
 		mb.text = meal_labels[mi]

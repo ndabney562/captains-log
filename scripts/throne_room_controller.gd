@@ -1,44 +1,85 @@
 extends Node3D
 class_name ThroneRoomController
 
-## Captain's Log — Phase 1: Inside the Outhouse ("The Throne Room")
-## First-person seated interior with wooden plank walls, spinning empty TP tube,
-## crescent-moon door cutout overlooking the yard, and the Push-vs-Breathe rhythm mini-game!
-## Hitting relief milestones triggers live Outhouse Crises that seamlessly launch Drone Rescue.
+## Captain's Log v0.8.0 — "In-Law Backyard BBQ: The Throne Room"
+## Inside-the-outhouse physical comedy & social-stealth multitasking:
+## - Food = Real Physics (Brisket = steady, Gas Sushi = Gurgle Surges, 5-Alarm Chili = Seismic Tremors)
+## - Dad-in-Law ("Big Dave") periodically bangs on the door -> Kick it shut before Cover blows!
+## - Mom-in-Law / Brother-in-Law text your phone -> Fire off a 1-tap excuse!
+## - Relief milestones trigger urgent Outhouse Crises -> Seamless Drone Rescue across the BBQ!
 
 signal crisis_triggered(milestone_idx: int)
 signal session_completed(log_entry: Dictionary)
 signal strain_redlined()
+signal door_kicked(bonus_pts: int)
+signal excuse_sent(bonus_pts: int, excuse_text: String)
+signal inlaw_alert(message: String)
 
-enum MealPreset { TRAIL_MIX, GAS_SUSHI, THREE_ALARM_CHILI }
+enum MealPreset { BRISKET, GAS_SUSHI, FIVE_ALARM_CHILI }
 
 const MEAL_DATA: Array[Dictionary] = [
 	{
-		"name": "Trail Mix & Coffee",
+		"name": "Dad's Double Brisket",
 		"tag": "CHILL · 1.0x",
 		"mult": 1.0,
-		"strain_rate": 28.0,
+		"strain_rate": 27.0,
 		"relief_rate": 16.5,
+		"surge_interval": 99.0,
+		"tremor_amp": 0.0,
 		"milestones": [35.0, 72.0],
-		"flavor": "A civilized morning constitutional with mild turbulence."
+		"flavor": "Smoked 14 hours by Big Dave. Heavy, steady, honorable."
 	},
 	{
-		"name": "Gas Station Sushi",
+		"name": "Uncle Rick's Gas Sushi",
 		"tag": "RISKY · 1.5x",
 		"mult": 1.5,
-		"strain_rate": 38.0,
-		"relief_rate": 14.5,
+		"strain_rate": 36.0,
+		"relief_rate": 14.8,
+		"surge_interval": 6.5,
+		"tremor_amp": 0.012,
 		"milestones": [28.0, 58.0, 84.0],
-		"flavor": "Questionable spicy tuna at mile marker 42. All hands on deck."
+		"flavor": "Lukewarm spicy tuna from the cooler. Random Gurgle Surges!"
 	},
 	{
-		"name": "Three-Alarm Chili",
+		"name": "Big Dave's 5-Alarm Chili",
 		"tag": "CHAOS · 2.2x",
 		"mult": 2.2,
-		"strain_rate": 48.0,
-		"relief_rate": 13.0,
+		"strain_rate": 45.0,
+		"relief_rate": 13.5,
+		"surge_interval": 4.2,
+		"tremor_amp": 0.028,
 		"milestones": [22.0, 48.0, 74.0, 90.0],
-		"flavor": "Category-5 gastrointestinal squall. Brace the timber walls."
+		"flavor": "Ghost peppers + pride. Seismic stall tremors & rapid surges!"
+	}
+]
+
+const DOOR_KNOCK_QUOTES: Array[String] = [
+	"BIG DAVE: \"You alright in there, sport?!\"",
+	"BIG DAVE: \"Brisket's coming off the smoker! Move it!\"",
+	"BIG DAVE: \"Wait... is that a DRONE I hear?!\"",
+	"BROTHER-IN-LAW: \"Bro you've been in there 20 minutes!\""
+]
+
+const INLAW_TEXTS: Array[Dictionary] = [
+	{
+		"sender": "Mom-in-Law",
+		"body": "Family photo in 60 seconds! Where are you??",
+		"excuse": "Grabbing extra ice!"
+	},
+	{
+		"sender": "Mom-in-Law",
+		"body": "Did you take the last roll from the guest bath?",
+		"excuse": "Must've been Barnaby!"
+	},
+	{
+		"sender": "Brother-in-Law",
+		"body": "Dude why is your drone hovering over Dad's grill lol",
+		"excuse": "Getting B-roll for Dad!"
+	},
+	{
+		"sender": "Dad-in-Law",
+		"body": "Don't tell me my chili got to you, city boy.",
+		"excuse": "Best chili ever, Dave!"
 	}
 ]
 
@@ -47,22 +88,37 @@ var meal_idx: int = 1
 var relief_pct: float = 0.0
 var strain_pct: float = 0.0
 var composure_pct: float = 100.0
+var inlaw_suspicion_pct: float = 0.0
 var is_pushing: bool = false
 var waiting_for_supply: bool = false
 var crises_cleared: int = 0
 var session_number: int = 1
 
+# Active In-Law Stall Hazards
+var door_knock_active: bool = false
+var door_knock_timer: float = 0.0
+var door_knock_quote: String = ""
+var text_alert_active: bool = false
+var text_alert_timer: float = 0.0
+var text_sender: String = ""
+var text_body: String = ""
+var text_excuse: String = ""
+
 var _next_milestone_i: int = 0
 var _redline_cd: float = 0.0
+var _surge_timer: float = 5.0
+var _knock_cd: float = 8.5
+var _text_cd: float = 13.0
 var _time: float = 0.0
 var _base_cam_pos: Vector3 = Vector3(0.0, 1.52, -0.32)
 
 var throne_cam: Camera3D
 var _tp_tube: MeshInstance3D
+var _door_bot: MeshInstance3D
+var _door_latch: MeshInstance3D
 var _interior_light: OmniLight3D
 
 func _ready() -> void:
-	# Position inside the outhouse at (0, 0, -40) facing +Z toward the sunlit yard & cabin porch
 	position = Vector3(0.0, 0.0, -40.0)
 	_build_interior_set()
 
@@ -84,7 +140,6 @@ func _build_interior_set() -> void:
 	metal.metallic = 0.82
 	metal.roughness = 0.35
 
-	# Left & Right rustic interior plank trim strips (frame the seated POV)
 	for sx: float in [-0.88, 0.88]:
 		var wall := MeshInstance3D.new()
 		var wm := BoxMesh.new(); wm.size = Vector3(0.08, 2.6, 1.9)
@@ -92,12 +147,11 @@ func _build_interior_set() -> void:
 		wall.position = Vector3(sx, 1.35, 0.0)
 		add_child(wall)
 
-	# Front door upper & lower planks framing a bright viewport slit to the yard
-	var door_bot := MeshInstance3D.new()
+	_door_bot = MeshInstance3D.new()
 	var dbm := BoxMesh.new(); dbm.size = Vector3(1.8, 1.28, 0.06)
-	door_bot.mesh = dbm; door_bot.material_override = dark_wood
-	door_bot.position = Vector3(0.0, 0.64, 0.92)
-	add_child(door_bot)
+	_door_bot.mesh = dbm; _door_bot.material_override = dark_wood
+	_door_bot.position = Vector3(0.0, 0.64, 0.92)
+	add_child(_door_bot)
 
 	var door_top := MeshInstance3D.new()
 	var dtm := BoxMesh.new(); dtm.size = Vector3(1.8, 0.62, 0.06)
@@ -105,14 +159,12 @@ func _build_interior_set() -> void:
 	door_top.position = Vector3(0.0, 2.38, 0.92)
 	add_child(door_top)
 
-	# Door latch handle on the right side
-	var latch := MeshInstance3D.new()
+	_door_latch = MeshInstance3D.new()
 	var lm := BoxMesh.new(); lm.size = Vector3(0.24, 0.06, 0.08)
-	latch.mesh = lm; latch.material_override = metal
-	latch.position = Vector3(0.62, 1.24, 0.86)
-	add_child(latch)
+	_door_latch.mesh = lm; _door_latch.material_override = metal
+	_door_latch.position = Vector3(0.62, 1.24, 0.86)
+	add_child(_door_latch)
 
-	# Wall-mounted empty cardboard TP roll dispenser on the right wall!
 	var holder := MeshInstance3D.new()
 	var hm := CylinderMesh.new(); hm.top_radius = 0.015; hm.bottom_radius = 0.015; hm.height = 0.22
 	holder.mesh = hm; holder.material_override = metal
@@ -127,20 +179,18 @@ func _build_interior_set() -> void:
 	_tp_tube.rotation.z = PI * 0.5
 	add_child(_tp_tube)
 
-	# Warm interior lantern bulb
 	_interior_light = OmniLight3D.new()
 	_interior_light.light_color = Color(1.0, 0.74, 0.40)
-	_interior_light.light_energy = 1.8
+	_interior_light.light_energy = 1.9
 	_interior_light.omni_range = 4.5
 	_interior_light.position = Vector3(0.0, 2.15, 0.25)
 	add_child(_interior_light)
 
-	# Seated First-Person Camera looking out (+Z) across the sunlit yard to the cabin!
 	throne_cam = Camera3D.new()
 	throne_cam.name = "ThroneCamera"
 	throne_cam.fov = 72.0
 	throne_cam.position = _base_cam_pos
-	throne_cam.rotation = Vector3(-0.04, PI, 0.0) # Face +Z (toward cabin porch)
+	throne_cam.rotation = Vector3(-0.04, PI, 0.0)
 	add_child(throne_cam)
 
 func start_session(preset_idx: int) -> void:
@@ -148,11 +198,17 @@ func start_session(preset_idx: int) -> void:
 	relief_pct = 0.0
 	strain_pct = 0.0
 	composure_pct = 100.0
+	inlaw_suspicion_pct = 0.0
 	is_pushing = false
 	waiting_for_supply = false
 	crises_cleared = 0
 	_next_milestone_i = 0
 	_redline_cd = 0.0
+	door_knock_active = false
+	text_alert_active = false
+	_knock_cd = 7.5
+	_text_cd = 12.0
+	_surge_timer = float(MEAL_DATA[meal_idx]["surge_interval"])
 	enter_throne_view()
 
 func enter_throne_view() -> void:
@@ -165,6 +221,8 @@ func enter_throne_view() -> void:
 func exit_to_drone_view() -> void:
 	is_active = false
 	is_pushing = false
+	door_knock_active = false
+	text_alert_active = false
 	if throne_cam != null:
 		throne_cam.current = false
 
@@ -172,8 +230,34 @@ func on_supply_delivered(was_bullseye: bool) -> void:
 	waiting_for_supply = false
 	crises_cleared += 1
 	composure_pct = minf(100.0, composure_pct + (28.0 if was_bullseye else 18.0))
+	inlaw_suspicion_pct = maxf(0.0, inlaw_suspicion_pct - (14.0 if was_bullseye else 8.0))
 	strain_pct = maxf(0.0, strain_pct - 35.0)
+	_knock_cd = 6.0
 	enter_throne_view()
+
+func add_inlaw_suspicion(amount: float) -> void:
+	inlaw_suspicion_pct = clampf(inlaw_suspicion_pct + amount, 0.0, 100.0)
+	if inlaw_suspicion_pct >= 100.0:
+		composure_pct = maxf(0.0, composure_pct - 15.0)
+		inlaw_suspicion_pct = 65.0
+		inlaw_alert.emit("COVER BLOWN! Big Dave knows you're hiding in the outhouse!")
+
+func kick_door_shut() -> void:
+	if not door_knock_active:
+		return
+	door_knock_active = false
+	_knock_cd = randf_range(11.0, 16.0)
+	inlaw_suspicion_pct = maxf(0.0, inlaw_suspicion_pct - 6.0)
+	door_kicked.emit(120)
+
+func send_excuse_reply() -> void:
+	if not text_alert_active:
+		return
+	var exc: String = text_excuse
+	text_alert_active = false
+	_text_cd = randf_range(13.0, 19.0)
+	inlaw_suspicion_pct = maxf(0.0, inlaw_suspicion_pct - 10.0)
+	excuse_sent.emit(100, exc)
 
 func set_pushing(active: bool) -> void:
 	is_pushing = active and is_active and not waiting_for_supply
@@ -190,8 +274,7 @@ func get_next_milestone_pct() -> float:
 func _process(delta: float) -> void:
 	_time += delta
 	if _tp_tube != null:
-		# Empty cardboard tube mocks you by slowly spinning when waiting for TP
-		_tp_tube.rotation.x += delta * (3.5 if waiting_for_supply else 0.4)
+		_tp_tube.rotation.x += delta * (3.8 if waiting_for_supply else 0.4)
 
 	if not is_active or get_tree().paused:
 		return
@@ -199,30 +282,84 @@ func _process(delta: float) -> void:
 	if _redline_cd > 0.0:
 		_redline_cd -= delta
 
+	var meal: Dictionary = MEAL_DATA[meal_idx]
 	var key_push: bool = Input.is_key_pressed(KEY_SPACE) or Input.is_key_pressed(KEY_E)
 	var pushing_now: bool = (is_pushing or key_push) and not waiting_for_supply
-	var meal: Dictionary = MEAL_DATA[meal_idx]
+
+	# Food-driven physical surges (Gas Sushi & 5-Alarm Chili)
+	if not waiting_for_supply and float(meal["surge_interval"]) < 50.0:
+		_surge_timer -= delta
+		if _surge_timer <= 0.0:
+			_surge_timer = float(meal["surge_interval"]) * randf_range(0.75, 1.25)
+			strain_pct = minf(98.0, strain_pct + (16.0 if meal_idx == 2 else 11.0))
+			inlaw_alert.emit("GURGLE SURGE! Release to breathe!" if meal_idx == 1 else "5-ALARM TREMOR! Hold on!")
+
+	# In-Law Door Knock Hazard (Big Dave banging on the door)
+	if not waiting_for_supply:
+		if not door_knock_active:
+			_knock_cd -= delta
+			if _knock_cd <= 0.0 and not text_alert_active:
+				door_knock_active = true
+				door_knock_timer = 5.0
+				door_knock_quote = DOOR_KNOCK_QUOTES[randi() % DOOR_KNOCK_QUOTES.size()]
+				inlaw_alert.emit(door_knock_quote)
+		else:
+			door_knock_timer -= delta
+			if _door_bot != null:
+				_door_bot.position.z = 0.92 + sin(_time * 48.0) * 0.025
+			if _door_latch != null:
+				_door_latch.rotation.z = sin(_time * 55.0) * 0.25
+			if door_knock_timer <= 0.0:
+				door_knock_active = false
+				_knock_cd = randf_range(10.0, 14.0)
+				composure_pct = maxf(0.0, composure_pct - 14.0)
+				add_inlaw_suspicion(24.0)
+				inlaw_alert.emit("BIG DAVE JIGGLED THE LATCH! In-Law Suspicion +24%!")
+
+		# In-Law Incoming Text Hazard
+		if not text_alert_active:
+			_text_cd -= delta
+			if _text_cd <= 0.0 and not door_knock_active:
+				var pick: Dictionary = INLAW_TEXTS[randi() % INLAW_TEXTS.size()]
+				text_alert_active = true
+				text_alert_timer = 6.0
+				text_sender = str(pick["sender"])
+				text_body = str(pick["body"])
+				text_excuse = str(pick["excuse"])
+		else:
+			text_alert_timer -= delta
+			if text_alert_timer <= 0.0:
+				text_alert_active = false
+				_text_cd = randf_range(12.0, 17.0)
+				add_inlaw_suspicion(18.0)
+				inlaw_alert.emit("IGNORED %s's TEXT! Suspicion +18%%!" % text_sender.to_upper())
+
+	if not door_knock_active:
+		if _door_bot != null: _door_bot.position.z = 0.92
+		if _door_latch != null: _door_latch.rotation.z = 0.0
 
 	if pushing_now:
-		# Sweet spot is 35%..78% strain: 1.45x relief speed!
 		var in_sweet_spot: bool = (strain_pct >= 35.0 and strain_pct <= 78.0)
-		var speed_mult: float = 1.45 if in_sweet_spot else 0.95
+		var speed_mult: float = 1.48 if in_sweet_spot else 0.95
 		relief_pct = minf(100.0, relief_pct + float(meal["relief_rate"]) * speed_mult * delta)
 		strain_pct = minf(100.0, strain_pct + float(meal["strain_rate"]) * delta)
 
 		if strain_pct >= 96.0 and _redline_cd <= 0.0:
 			_redline_cd = 1.15
-			composure_pct = maxf(0.0, composure_pct - 16.0)
-			strain_pct = 62.0
+			composure_pct = maxf(0.0, composure_pct - 15.0)
+			add_inlaw_suspicion(10.0)
+			strain_pct = 60.0
 			strain_redlined.emit()
 	else:
-		# Breathing vents strain smoothly
-		strain_pct = maxf(0.0, strain_pct - 44.0 * delta)
+		strain_pct = maxf(0.0, strain_pct - 46.0 * delta)
 
-	# Camera tremble scaled by strain
+	# Camera shake from strain + chili tremors + door knocking
 	if throne_cam != null:
-		var shake: float = clampf((strain_pct - 55.0) / 45.0, 0.0, 1.0) * 0.028
-		throne_cam.position = _base_cam_pos + Vector3(sin(_time * 42.0) * shake, cos(_time * 49.0) * shake, 0.0)
+		var strain_sh: float = clampf((strain_pct - 50.0) / 50.0, 0.0, 1.0) * 0.026
+		var tremor_sh: float = float(meal["tremor_amp"]) if pushing_now else 0.0
+		var knock_sh: float = 0.020 if door_knock_active else 0.0
+		var shake: float = strain_sh + tremor_sh + knock_sh
+		throne_cam.position = _base_cam_pos + Vector3(sin(_time * 44.0) * shake, cos(_time * 51.0) * shake, 0.0)
 		throne_cam.fov = lerpf(throne_cam.fov, 72.0 - clampf(strain_pct / 100.0, 0.0, 1.0) * 5.0, delta * 8.0)
 
 	# Check crisis milestones
@@ -232,23 +369,28 @@ func _process(delta: float) -> void:
 			relief_pct = float(milestones[_next_milestone_i])
 			waiting_for_supply = true
 			is_pushing = false
+			door_knock_active = false
+			text_alert_active = false
 			var idx: int = _next_milestone_i
 			_next_milestone_i += 1
 			crisis_triggered.emit(idx)
 			return
 
-	# Check session victory (100% Relief!)
+	# Session victory at 100% Relief
 	if relief_pct >= 100.0 and not waiting_for_supply:
 		is_active = false
-		var grade: String = "S+" if composure_pct >= 90.0 else ("A" if composure_pct >= 75.0 else ("B" if composure_pct >= 50.0 else "C"))
+		door_knock_active = false
+		text_alert_active = false
+		var grade: String = "S+" if (composure_pct >= 88.0 and inlaw_suspicion_pct < 35.0) else ("A" if composure_pct >= 72.0 else ("B" if composure_pct >= 50.0 else "C"))
 		var entry := {
 			"log_num": session_number,
 			"meal_name": str(meal["name"]),
 			"mult": float(meal["mult"]),
 			"composure": int(round(composure_pct)),
+			"suspicion": int(round(inlaw_suspicion_pct)),
 			"crises": crises_cleared,
 			"grade": grade,
-			"summary": "Log #%d — Survived %s. Cleared %d outhouse crises with %d%% dignity intact." % [session_number, str(meal["name"]), crises_cleared, int(round(composure_pct))]
+			"summary": "Log #%d — Survived %s at Big Dave's BBQ! %d crises cleared · %d%% Dignity · %d%% In-Law Suspicion." % [session_number, str(meal["name"]), crises_cleared, int(round(composure_pct)), int(round(inlaw_suspicion_pct))]
 		}
 		session_number += 1
 		session_completed.emit(entry)
