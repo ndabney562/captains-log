@@ -7,80 +7,77 @@ layer = 2
 script = ExtResource("1_hud")
 
 [node name="TopBar" type="PanelContainer" parent="." unique_id=212844960]
-offset_left = 16.0
+offset_left = 14.0
 offset_top = 14.0
-offset_right = 1220.0
+offset_right = 330.0
 offset_bottom = 52.0
 mouse_filter = 2
 
 [node name="TelemetryLabel" type="Label" parent="TopBar" unique_id=1948239292]
 layout_mode = 2
-text = "ALT 2.2m | SPD 0.0m/s | 4S 16.8V (100%) | RSSI -38dBm | WIND 1.2m/s | MODE: STAB | GOLDEN HR | SCORE 0 (x1)"
+text = "SCORE 0  ×1  ·  BATT 100%"
 vertical_alignment = 1
 
 [node name="ObjectiveLabel" type="Label" parent="." unique_id=1989178019]
 anchors_preset = 5
 anchor_left = 0.5
 anchor_right = 0.5
-offset_left = -380.0
-offset_top = 62.0
-offset_right = 380.0
-offset_bottom = 92.0
+offset_left = -220.0
+offset_top = 14.0
+offset_right = 220.0
+offset_bottom = 52.0
 grow_horizontal = 2
-text = "1. SWOOP OVER TOILET PAPER ON THE SUPPLY TABLE TO AUTO-HOOK"
+text = "PICK UP: TOILET PAPER"
 horizontal_alignment = 1
 vertical_alignment = 1
 
 [node name="IntercomPanel" type="PanelContainer" parent="." unique_id=388061312]
-anchors_preset = 1
-anchor_left = 1.0
-anchor_right = 1.0
-offset_left = -360.0
-offset_top = 16.0
-offset_right = -16.0
-offset_bottom = 176.0
-grow_horizontal = 0
+offset_left = 14.0
+offset_top = 60.0
+offset_right = 304.0
+offset_bottom = 178.0
 mouse_filter = 2
 
 [node name="VBox" type="VBoxContainer" parent="IntercomPanel" unique_id=935622306]
 layout_mode = 2
-theme_override_constants/separation = 6
+theme_override_constants/separation = 4
 
 [node name="HeaderLabel" type="Label" parent="IntercomPanel/VBox" unique_id=1416580779]
 layout_mode = 2
-text = "● OUTHOUSE RADIO — REQ #1"
+text = "● RADIO — REQ #1"
 
 [node name="ItemLabel" type="Label" parent="IntercomPanel/VBox" unique_id=1347422788]
 layout_mode = 2
-text = "Toilet Paper (2-Ply)  (0.25 kg)"
+text = "Toilet Paper (2-Ply)"
 
 [node name="QuoteLabel" type="Label" parent="IntercomPanel/VBox" unique_id=1669238402]
 layout_mode = 2
-text = "\"Uh... slight situation out here. Empty cardboard tube. Send a roll ASAP!\""
+text = "\"Empty cardboard tube. Send a roll ASAP!\""
 autowrap_mode = 3
 
 [node name="PanicBar" type="ProgressBar" parent="IntercomPanel/VBox" unique_id=1520584441]
-custom_minimum_size = Vector2(0, 14)
+custom_minimum_size = Vector2(0, 10)
 layout_mode = 2
 value = 8.0
 show_percentage = false
 
 [node name="BottomBar" type="PanelContainer" parent="." unique_id=502212048]
-anchors_preset = 12
+anchors_preset = 7
+anchor_left = 0.5
 anchor_top = 1.0
-anchor_right = 1.0
+anchor_right = 0.5
 anchor_bottom = 1.0
-offset_left = 16.0
-offset_top = -54.0
-offset_right = -16.0
-offset_bottom = -14.0
+offset_left = -360.0
+offset_top = -44.0
+offset_right = 360.0
+offset_bottom = -12.0
 grow_horizontal = 2
 grow_vertical = 0
 mouse_filter = 2
 
 [node name="CargoLabel" type="Label" parent="BottomBar" unique_id=93763061]
 layout_mode = 2
-text = "MAG-WINCH: EMPTY | WASD Fly · Mouse/Q/E Turn · Space/C Alt · Shift Boost · F/Click Drop · M Acro · V Cam · T Weather"
+text = "WASD Fly · Space/C Alt · Shift Boost · Click/F Drop · V Cam · U Upgrades · Esc Pause"
 horizontal_alignment = 1
 vertical_alignment = 1
 
@@ -89,10 +86,10 @@ visible = false
 anchors_preset = 5
 anchor_left = 0.5
 anchor_right = 0.5
-offset_left = -340.0
-offset_top = 104.0
-offset_right = 340.0
-offset_bottom = 138.0
+offset_left = -260.0
+offset_top = 60.0
+offset_right = 260.0
+offset_bottom = 94.0
 grow_horizontal = 2
 text = "Delivery complete!"
 horizontal_alignment = 1

@@ -109,6 +109,8 @@ var _panic_stage: int = 0
 var _stunt_chatter_cd: float = 0.0
 var sfx: SfxSynth
 var haptics: HapticsFeedback
+var _beacon: MeshInstance3D
+var _beacon_mat: StandardMaterial3D
 
 func _ready() -> void:
 	drone = get_node(drone_path) as DroneController
@@ -147,8 +149,29 @@ func _ready() -> void:
 	upgrades.upgrades_changed.connect(_sync_upgrades_to_drone)
 	_sync_upgrades_to_drone(upgrades.unlocked)
 
+	_build_objective_beacon()
 	_apply_weather(0)
 	_pick_next_request()
+
+func _build_objective_beacon() -> void:
+	_beacon = MeshInstance3D.new()
+	_beacon.name = "ObjectiveBeacon"
+	var cyl := CylinderMesh.new()
+	cyl.top_radius = 0.22
+	cyl.bottom_radius = 0.55
+	cyl.height = 14.0
+	cyl.radial_segments = 16
+	_beacon.mesh = cyl
+	_beacon_mat = StandardMaterial3D.new()
+	_beacon_mat.albedo_color = Color(0.28, 1.0, 0.66, 0.22)
+	_beacon_mat.emission_enabled = true
+	_beacon_mat.emission = Color(0.28, 1.0, 0.66)
+	_beacon_mat.emission_energy_multiplier = 2.0
+	_beacon_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_beacon_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_beacon_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_beacon.material_override = _beacon_mat
+	get_parent().call_deferred("add_child", _beacon)
 
 func start_mode(rush: bool) -> void:
 	is_rush_mode = rush
@@ -191,7 +214,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			if drone != null:
 				if drone.carried_item != null:
 					var ci: PayloadItem = drone.carried_item
-					drone.release_item()
+					drone.release_cargo()
 					ci.respawn_to_table()
 				drone.reset_to_pad()
 				toast_requested.emit("RESET TO PORCH CHARGING PAD", false)
@@ -266,7 +289,7 @@ func _physics_process(delta: float) -> void:
 			landed_stunt = true
 			if sfx != null: sfx.play_stunt()
 			stunt_triggered.emit("SHED ROOF SKIM", "+150 STYLE", Color(1.0, 0.78, 0.28))
-		if not _trick_low_razor and dp.z < -8.0 and dp.z > -35.0 and dp.y < 1.85 and spd > 11.5:
+		if not _trick_low_razor and dp.z < -8.0 and dp.z > -35.0 and dp.y < 1.85 and spd > 8.0:
 			_trick_low_razor = true
 			_run_bonus_pts += 120
 			score += 120
@@ -366,9 +389,20 @@ func _physics_process(delta: float) -> void:
 		"perched": drone.is_perched,
 		"rush_mode": is_rush_mode,
 		"rush_time": rush_time_left,
+		"target_locked": drone.is_target_locked,
+		"cam_mode": drone.get_camera_mode_name(),
 		"drone_pos": drone.global_position,
 		"target_pos": (Vector3(0.0, 1.9, -38.5) if drone.carried_item != null else current_req.global_position)
 	})
+
+	# Update 3D glowing vertical objective beacon
+	if _beacon != null and _beacon.is_inside_tree():
+		var is_carrying: bool = (drone.carried_item != null)
+		var tgt_xz: Vector3 = Vector3(0.0, 7.0, -38.4) if is_carrying else Vector3(current_req.global_position.x, 8.0, current_req.global_position.z)
+		_beacon.global_position = tgt_xz
+		var bcol: Color = Color(1.0, 0.88, 0.22, 0.34) if (is_carrying and drone.is_target_locked) else (Color(1.0, 0.68, 0.20, 0.22) if is_carrying else Color(0.28, 1.0, 0.66, 0.22))
+		_beacon_mat.albedo_color = bcol
+		_beacon_mat.emission = Color(bcol.r, bcol.g, bcol.b)
 
 func _push_radio_chatter(pool: Array[String]) -> void:
 	if pool.is_empty():

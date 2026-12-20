@@ -1,11 +1,13 @@
 extends RigidBody3D
 class_name DroneController
 
-## Studio 6-DOF Carbon FPV Quadcopter Controller (Godot 4.8 Forward+)
-## - Jitter-free stabilized & torque-driven Acro FPV physics
-## - Detailed carbon-fiber 5" X-frame rig, anodized motors, navigation LEDs, spinning rotor discs
-## - Low-altitude prop-wash dust plume & ballistic cargo landing predictor ring
-## - Spring-damped Chase Camera + crisp unobstructed FPV lens with speed-FOV & G-shake
+## Studio 6-DOF Carbon FPV Quadcopter Controller (Godot 4.8)
+## v0.6.0 Flight Overhaul:
+## - Intuitive, controllable cruise speeds + exponential stick curves + crisp air-braking
+## - Defaults to smooth 3rd-person Chase Cam (V / CAM cycles CHASE -> FPV -> DROP)
+## - Stabilized FPV gimbal horizon (no nauseating 34-deg camera lurch)
+## - Smart Target-Lock Drop Assist + generous magnetic auto-hook (2.35m)
+## - Retina-normalized mobile touch-look & Bluetooth gamepad support
 
 signal cargo_changed(item: PayloadItem)
 signal flight_mode_changed(is_acro: bool)
@@ -13,40 +15,41 @@ signal camera_mode_changed(mode_name: String)
 signal battery_depleted()
 signal drop_target_locked()
 
-enum CameraMode { FPV, DROP_CAM, CHASE }
+enum CameraMode { CHASE, FPV, DROP_CAM }
 
 @export_group("Airframe & Propulsion")
 @export var dry_mass_kg: float = 1.15
-@export var max_tilt_deg: float = 24.0
-@export var boost_tilt_deg: float = 34.0
-@export var max_horiz_speed: float = 14.5
-@export var boost_multiplier: float = 1.62
-@export var climb_speed: float = 7.2
-@export var yaw_rate_rad: float = 2.5
-@export var mouse_sensitivity: float = 0.0025
-@export var base_fov: float = 88.0
+@export var max_tilt_deg: float = 16.0
+@export var boost_tilt_deg: float = 22.0
+@export var max_horiz_speed: float = 7.8
+@export var boost_multiplier: float = 1.52
+@export var climb_speed: float = 4.2
+@export var yaw_rate_rad: float = 1.85
+@export var mouse_sensitivity: float = 0.0020
+@export var base_fov: float = 82.0
 
 @export_group("Acro FPV Rates")
-@export var acro_pitch_rate: float = 3.2
-@export var acro_roll_rate: float = 3.6
-@export var acro_thrust_ratio: float = 2.35
+@export var acro_pitch_rate: float = 2.4
+@export var acro_roll_rate: float = 2.8
+@export var acro_thrust_ratio: float = 2.15
 
 @export_group("Winch & Battery")
 @export var winch_length: float = 0.65
-@export var auto_hook_radius: float = 1.65
-@export var battery_drain_base: float = 0.24
+@export var auto_hook_radius: float = 2.35
+@export var battery_drain_base: float = 0.18
 
 var is_acro: bool = false
-var cam_mode: CameraMode = CameraMode.FPV
+var cam_mode: CameraMode = CameraMode.CHASE
 var battery_pct: float = 100.0
 var rssi_dbm: float = -38.0
 var throttle_norm: float = 0.45
-var wind_vector: Vector3 = Vector3(1.1, 0.0, 0.3)
+var wind_vector: Vector3 = Vector3(0.7, 0.0, 0.2)
 var spotlight_on: bool = false
 var nvg_on: bool = false
 var is_raining: bool = false
+var is_target_locked: bool = false
 
-# Phase 4A Upgrade Flags
+# Upgrade Flags
 var upgrade_lipo_6s: bool = false
 var upgrade_waterproof: bool = false
 var upgrade_gyro_winch: bool = false
@@ -58,7 +61,7 @@ var roll_rad: float = 0.0
 
 var carried_item: PayloadItem = null
 var spawn_transform: Transform3D
-var _gimbal_pitch: float = -0.12
+var _gimbal_pitch: float = -0.14
 var _mouse_captured: bool = false
 var _pendulum_offset: Vector3 = Vector3(0.0, -0.65, 0.0)
 var _pendulum_vel: Vector3 = Vector3.ZERO
@@ -101,8 +104,8 @@ var _touch_hud: MobileTouchHud
 
 func _ready() -> void:
 	mass = dry_mass_kg
-	linear_damp = 0.72
-	angular_damp = 6.0
+	linear_damp = 1.45
+	angular_damp = 8.0
 	gravity_scale = 1.0
 	spawn_transform = global_transform
 	_apply_angular_locks()
@@ -118,8 +121,12 @@ func _ready() -> void:
 	add_child(_touch_hud)
 	_touch_hud.bind_drone(self)
 
+func _curve_input(v: float) -> float:
+	if absf(v) < 0.04:
+		return 0.0
+	return signf(v) * pow(clampf(absf(v), 0.0, 1.0), 1.45)
+
 func _build_studio_drone_rig() -> void:
-	# Hide primitive BoxMesh & any mis-scaled placeholder meshes inside VisualRig
 	var old_body := visual_rig.get_node_or_null("BodyMesh") as Node3D
 	if old_body != null:
 		old_body.visible = false
@@ -150,10 +157,9 @@ func _build_studio_drone_rig() -> void:
 	lipo_mat.roughness = 0.55
 
 	var strap_mat := StandardMaterial3D.new()
-	strap_mat.albedo_color = Color(0.86, 0.20, 0.14)
-	strap_mat.roughness = 0.75
+	strap_mat.albedo_color = Color(0.92, 0.56, 0.12)
+	strap_mat.roughness = 0.65
 
-	# Lower & upper carbon chassis plates
 	for py: float in [-0.015, 0.032]:
 		var plate := MeshInstance3D.new()
 		var pm := BoxMesh.new(); pm.size = Vector3(0.11, 0.012, 0.24)
@@ -161,7 +167,6 @@ func _build_studio_drone_rig() -> void:
 		plate.position = Vector3(0.0, py, 0.0)
 		rig.add_child(plate)
 
-	# 4 Standoff aluminum pillars
 	for sx: float in [-0.042, 0.042]:
 		for sz: float in [-0.085, 0.085]:
 			var st := MeshInstance3D.new()
@@ -170,7 +175,6 @@ func _build_studio_drone_rig() -> void:
 			st.position = Vector3(sx, 0.008, sz)
 			rig.add_child(st)
 
-	# Top-mounted 4S/6S LiPo battery pack + red Kevlar battery strap
 	var batt := MeshInstance3D.new()
 	var bm := BoxMesh.new(); bm.size = Vector3(0.075, 0.052, 0.145)
 	batt.mesh = bm; batt.material_override = lipo_mat
@@ -183,7 +187,6 @@ func _build_studio_drone_rig() -> void:
 	strap.position = Vector3(0.0, 0.064, 0.015)
 	rig.add_child(strap)
 
-	# Front HD FPV Camera + glossy wide-angle lens
 	var cam_box := MeshInstance3D.new()
 	var cbm := BoxMesh.new(); cbm.size = Vector3(0.052, 0.042, 0.046)
 	cam_box.mesh = cbm; cam_box.material_override = carbon
@@ -200,7 +203,6 @@ func _build_studio_drone_rig() -> void:
 	lens.rotation.x = PI * 0.5
 	rig.add_child(lens)
 
-	# Rear VTX SMA Antenna + mushroom cap
 	var ant_stem := MeshInstance3D.new()
 	var asm := CylinderMesh.new(); asm.top_radius = 0.004; asm.bottom_radius = 0.005; asm.height = 0.11
 	ant_stem.mesh = asm; ant_stem.material_override = carbon
@@ -214,7 +216,6 @@ func _build_studio_drone_rig() -> void:
 	ant_cap.position = Vector3(0.0, 0.12, 0.152)
 	rig.add_child(ant_cap)
 
-	# X-Frame Carbon Arms + Brushless Motors + Translucent Spinning Rotor Discs + Nav LEDs
 	var arm_dirs: Array[Vector2] = [
 		Vector2(-1.0, -1.0), Vector2(1.0, -1.0),
 		Vector2(-1.0, 1.0),  Vector2(1.0, 1.0)
@@ -231,7 +232,7 @@ func _build_studio_drone_rig() -> void:
 	front_led_mat.emission = Color(1.0, 0.95, 0.82)
 	front_led_mat.emission_energy_multiplier = 3.2
 
-	for i in 4:
+	for i: int in 4:
 		var d: Vector2 = arm_dirs[i]
 		var tip := Vector3(d.x * 0.21, -0.005, d.y * 0.21)
 
@@ -242,7 +243,6 @@ func _build_studio_drone_rig() -> void:
 		arm.rotation.y = atan2(d.x, d.y)
 		rig.add_child(arm)
 
-		# Motor stator (copper) + titanium bell
 		var stator := MeshInstance3D.new()
 		var sm := CylinderMesh.new(); sm.top_radius = 0.022; sm.bottom_radius = 0.022; sm.height = 0.016
 		stator.mesh = sm; stator.material_override = copper
@@ -255,14 +255,12 @@ func _build_studio_drone_rig() -> void:
 		bell.position = tip + Vector3(0.0, 0.026, 0.0)
 		rig.add_child(bell)
 
-		# Spinning blurred rotor disc + hub nut
 		var disc := MeshInstance3D.new()
 		var dm := CylinderMesh.new(); dm.top_radius = 0.145; dm.bottom_radius = 0.145; dm.height = 0.004
 		disc.mesh = dm; disc.material_override = prop_mat
 		disc.position = tip + Vector3(0.0, 0.036, 0.0)
 		rig.add_child(disc)
 
-		# Arm-tip Navigation LED (White front, Red/Cyan reactive rear)
 		var led := MeshInstance3D.new()
 		var ledm := SphereMesh.new(); ledm.radius = 0.011
 		led.mesh = ledm
@@ -282,7 +280,7 @@ func _build_studio_drone_rig() -> void:
 func _build_prop_wash_particles() -> void:
 	_prop_wash = GPUParticles3D.new()
 	_prop_wash.name = "PropWashDust"
-	_prop_wash.amount = 48
+	_prop_wash.amount = 36
 	_prop_wash.lifetime = 0.55
 	_prop_wash.emitting = false
 	var pm := ParticleProcessMaterial.new()
@@ -292,14 +290,14 @@ func _build_prop_wash_particles() -> void:
 	pm.emission_ring_height = 0.08
 	pm.direction = Vector3(0.0, 0.25, 0.0)
 	pm.spread = 85.0
-	pm.initial_velocity_min = 1.6
-	pm.initial_velocity_max = 3.8
+	pm.initial_velocity_min = 1.4
+	pm.initial_velocity_max = 3.2
 	pm.gravity = Vector3(0.0, -1.8, 0.0)
 	_prop_wash.process_material = pm
 
 	var puff := SphereMesh.new(); puff.radius = 0.08; puff.radial_segments = 6; puff.rings = 4
 	var pmat := StandardMaterial3D.new()
-	pmat.albedo_color = Color(0.56, 0.47, 0.36, 0.34)
+	pmat.albedo_color = Color(0.56, 0.47, 0.36, 0.30)
 	pmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	pmat.roughness = 1.0
 	puff.material = pmat
@@ -312,8 +310,8 @@ func _build_ballistic_drop_ring() -> void:
 	_drop_ring.top_level = true
 	_drop_ring.visible = false
 	var tm := TorusMesh.new()
-	tm.inner_radius = 0.36
-	tm.outer_radius = 0.44
+	tm.inner_radius = 0.38
+	tm.outer_radius = 0.48
 	_drop_ring.mesh = tm
 	_drop_ring_mat = StandardMaterial3D.new()
 	_drop_ring_mat.albedo_color = Color(0.32, 1.0, 0.68, 0.85)
@@ -350,8 +348,15 @@ func _set_mouse_capture(captured: bool) -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if captured else Input.MOUSE_MODE_VISIBLE
 
 func apply_touch_look(dx: float, dy: float) -> void:
-	yaw_rad -= dx * mouse_sensitivity * 1.45
-	_gimbal_pitch = clampf(_gimbal_pitch - dy * mouse_sensitivity * 1.05, -1.25, 0.35)
+	# Normalize by viewport width so iPhone Retina & desktop feel identically smooth
+	var vp_w: float = maxf(640.0, get_viewport().get_visible_rect().size.x)
+	var scale_f: float = 2.6 / vp_w
+	yaw_rad -= dx * scale_f
+	_gimbal_pitch = clampf(_gimbal_pitch - dy * scale_f * 0.65, -1.15, 0.25)
+
+func get_camera_mode_name() -> String:
+	var names: Array[String] = ["CHASE", "FPV", "DROP"]
+	return names[int(cam_mode)]
 
 func cycle_camera_mode() -> void:
 	cam_mode = ((int(cam_mode) + 1) % 3) as CameraMode
@@ -360,10 +365,10 @@ func cycle_camera_mode() -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.pressed:
 		if event.button_index == MOUSE_BUTTON_WHEEL_UP:
-			_scroll_alt_impulse = clampf(_scroll_alt_impulse + 0.85, -1.0, 1.0)
+			_scroll_alt_impulse = clampf(_scroll_alt_impulse + 0.65, -1.0, 1.0)
 			return
 		elif event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
-			_scroll_alt_impulse = clampf(_scroll_alt_impulse - 0.85, -1.0, 1.0)
+			_scroll_alt_impulse = clampf(_scroll_alt_impulse - 0.65, -1.0, 1.0)
 			return
 		if not _mouse_captured and not get_tree().paused:
 			_set_mouse_capture(true)
@@ -371,7 +376,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 	if event is InputEventMouseMotion and _mouse_grace <= 0.0 and _mouse_captured:
 		yaw_rad -= event.relative.x * mouse_sensitivity
-		_gimbal_pitch = clampf(_gimbal_pitch - event.relative.y * mouse_sensitivity * 0.72, -1.25, 0.35)
+		_gimbal_pitch = clampf(_gimbal_pitch - event.relative.y * mouse_sensitivity * 0.62, -1.15, 0.25)
 
 	if event is InputEventJoypadButton and event.pressed:
 		var jb: InputEventJoypadButton = event as InputEventJoypadButton
@@ -394,8 +399,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		_apply_angular_locks()
 		flight_mode_changed.emit(is_acro)
 	elif event.is_action_pressed("cycle_camera"):
-		cam_mode = ((int(cam_mode) + 1) % 3) as CameraMode
-		_apply_camera_mode()
+		cycle_camera_mode()
 	elif event.is_action_pressed("toggle_spotlight"):
 		spotlight_on = not spotlight_on
 		spotlight.light_energy = 8.5 if spotlight_on else 0.0
@@ -409,12 +413,14 @@ func _unhandled_input(event: InputEvent) -> void:
 		reset_to_pad()
 
 func _apply_camera_mode() -> void:
+	chase_cam.current = (cam_mode == CameraMode.CHASE)
 	fpv_cam.current = (cam_mode == CameraMode.FPV)
 	drop_cam.current = (cam_mode == CameraMode.DROP_CAM)
-	chase_cam.current = (cam_mode == CameraMode.CHASE)
 	visual_rig.visible = (cam_mode == CameraMode.CHASE)
-	var names := ["FPV", "DROP", "CHASE"]
-	camera_mode_changed.emit(names[int(cam_mode)])
+	# Only show lens vignette/grain optics shader in FPV mode so Chase Cam is razor-sharp
+	if optics_rect != null:
+		optics_rect.visible = (cam_mode == CameraMode.FPV) or nvg_on
+	camera_mode_changed.emit(get_camera_mode_name())
 
 func _physics_process(delta: float) -> void:
 	if _mouse_grace > 0.0:
@@ -423,24 +429,26 @@ func _physics_process(delta: float) -> void:
 		return
 	_time += delta
 
-	var fwd_in: float = clampf(Input.get_axis("move_backward", "move_forward") + touch_move.y, -1.0, 1.0)
-	var str_in: float = clampf(Input.get_axis("move_left", "move_right") + touch_move.x, -1.0, 1.0)
-	var yaw_in: float = Input.get_axis("yaw_right", "yaw_left")
+	var raw_fwd: float = clampf(Input.get_axis("move_backward", "move_forward") + touch_move.y, -1.0, 1.0)
+	var raw_str: float = clampf(Input.get_axis("move_left", "move_right") + touch_move.x, -1.0, 1.0)
+	var fwd_in: float = _curve_input(raw_fwd)
+	var str_in: float = _curve_input(raw_str)
+	var yaw_in: float = _curve_input(Input.get_axis("yaw_right", "yaw_left"))
 	var thr_in: float = Input.get_axis("throttle_down", "throttle_up")
 	if not is_mobile_device and (Input.is_key_pressed(KEY_CTRL) or Input.is_key_pressed(KEY_Z) or Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT)):
 		thr_in = -1.0
-	# Controller L2 precision descent & D-Pad gimbal pitch
+
 	var joy_l2: float = 0.0
 	if not Input.get_connected_joypads().is_empty():
 		var jid: int = Input.get_connected_joypads()[0]
 		joy_l2 = Input.get_joy_axis(jid, JOY_AXIS_TRIGGER_LEFT)
 		if Input.is_joy_button_pressed(jid, JOY_BUTTON_DPAD_UP):
-			_gimbal_pitch = clampf(_gimbal_pitch + delta * 1.15, -1.25, 0.35)
+			_gimbal_pitch = clampf(_gimbal_pitch + delta * 1.0, -1.15, 0.25)
 		elif Input.is_joy_button_pressed(jid, JOY_BUTTON_DPAD_DOWN):
-			_gimbal_pitch = clampf(_gimbal_pitch - delta * 1.15, -1.25, 0.35)
+			_gimbal_pitch = clampf(_gimbal_pitch - delta * 1.0, -1.15, 0.25)
 	thr_in = clampf(thr_in + touch_throttle + _scroll_alt_impulse - joy_l2, -1.0, 1.0)
-	_scroll_alt_impulse = move_toward(_scroll_alt_impulse, 0.0, delta * 3.8)
-	var boosting: bool = (Input.is_action_pressed("turbo_boost") or touch_boost) and (absf(fwd_in) > 0.1 or absf(str_in) > 0.1)
+	_scroll_alt_impulse = move_toward(_scroll_alt_impulse, 0.0, delta * 4.5)
+	var boosting: bool = (Input.is_action_pressed("turbo_boost") or touch_boost) and (absf(fwd_in) > 0.08 or absf(str_in) > 0.08)
 
 	var load_kg: float = carried_item.item_mass_kg if carried_item != null else 0.0
 	mass = dry_mass_kg + load_kg
@@ -448,13 +456,13 @@ func _physics_process(delta: float) -> void:
 	# Porch Charging H-Pad Auto-Perch & Instant Liftoff
 	var pad_xz: float = Vector2(global_position.x - spawn_transform.origin.x, global_position.z - spawn_transform.origin.z).length()
 	if not is_perched:
-		if pad_xz < 1.25 and global_position.y < 0.92 and thr_in < -0.15 and linear_velocity.length() < 3.5:
+		if pad_xz < 1.25 and global_position.y < 0.92 and thr_in < -0.15 and linear_velocity.length() < 3.0:
 			is_perched = true
 			linear_velocity = Vector3.ZERO
 			pitch_rad = 0.0
 			roll_rad = 0.0
 	else:
-		if thr_in > 0.15 or absf(fwd_in) > 0.15 or absf(str_in) > 0.15:
+		if thr_in > 0.15 or absf(fwd_in) > 0.12 or absf(str_in) > 0.12:
 			is_perched = false
 
 	if is_perched:
@@ -467,66 +475,67 @@ func _physics_process(delta: float) -> void:
 		yaw_rad += yaw_in * yaw_rate_rad * delta
 		gimbal_pivot.rotation = Vector3(_gimbal_pitch, yaw_rad, 0.0)
 		visual_rig.rotation = Vector3(0.0, yaw_rad, 0.0)
-		chase_pivot.rotation = Vector3(0.0, lerp_angle(_chase_yaw, yaw_rad, delta * 6.0), 0.0)
+		_chase_yaw = lerp_angle(_chase_yaw, yaw_rad, delta * 7.0)
+		chase_pivot.rotation = Vector3(0.0, _chase_yaw, 0.0)
 		throttle_norm = 0.08
 	elif not is_acro:
 		_step_stabilized(delta, fwd_in, str_in, yaw_in, thr_in, boosting, load_kg)
 	else:
 		_step_acro(delta, fwd_in, str_in, yaw_in, thr_in, boosting)
 
-	# Ground effect cushion (yields cleanly when player actively descends) + prop-wash dust plume
+	# Ground effect cushion + prop-wash dust plume
 	var ground_y: float = HomesteadWorldBuilder.get_terrain_height(global_position.x, global_position.z)
 	var agl: float = maxf(0.0, global_position.y - ground_y)
 	agl_height = agl
 	if agl < 0.75 and thr_in >= -0.05:
-		apply_central_force(Vector3.UP * ((0.75 - agl) * 2.4 * mass))
+		apply_central_force(Vector3.UP * ((0.75 - agl) * 2.2 * mass))
 	if _prop_wash != null:
 		_prop_wash.emitting = (agl < 2.6)
 		_prop_wash.global_position = Vector3(global_position.x, ground_y + 0.08, global_position.z)
 
-	# Crosswind force
-	var wind_drag: float = 0.48 if (carried_item != null and carried_item.item_id == "tp") else 0.24
+	# Gentle crosswind force (never shoves player off-course uncontrollably)
+	var wind_drag: float = 0.28 if (carried_item != null and carried_item.item_id == "tp") else 0.14
 	apply_central_force(wind_vector * wind_drag * mass)
 
 	if carried_item != null:
 		_step_carried_payload(delta)
 	_update_ballistic_drop_ring()
 
-	# Rear LED reactive color (Emerald charging on pad -> Cyan boost -> Red cruise)
-	var led_col: Color = Color(0.25, 1.0, 0.58) if is_perched else (Color(0.22, 0.95, 1.0) if boosting else Color(1.0, 0.22, 0.16))
-	var led_energy: float = (3.4 + sin(_time * 6.0) * 1.6) if is_perched else ((4.8 + sin(_time * 24.0) * 1.4) if boosting else 3.2)
+	# Rear LED reactive color (Emerald charging -> Gold target lock -> Cyan boost -> Red cruise)
+	var led_col: Color = Color(0.25, 1.0, 0.58) if is_perched else (Color(1.0, 0.84, 0.22) if is_target_locked else (Color(0.22, 0.95, 1.0) if boosting else Color(1.0, 0.22, 0.16)))
+	var led_energy: float = (3.4 + sin(_time * 6.0) * 1.4) if is_perched else ((4.6 + sin(_time * 20.0) * 1.2) if (boosting or is_target_locked) else 3.0)
 	for lm: StandardMaterial3D in _rear_leds:
 		lm.albedo_color = led_col
 		lm.emission = led_col
 		lm.emission_energy_multiplier = led_energy
 
-	# Dynamic FPV & Chase FOV punch + subtle boost micro-shake
+	# Subtle FOV speed punch (gentle so it never feels disorienting)
 	var spd: float = linear_velocity.length()
-	var target_fov: float = base_fov + minf(14.0, spd * 0.85) + (9.0 if boosting else 0.0)
-	fpv_cam.fov = lerpf(fpv_cam.fov, target_fov, delta * 6.5)
-	chase_cam.fov = lerpf(chase_cam.fov, 74.0 + minf(12.0, spd * 0.65) + (7.0 if boosting else 0.0), delta * 6.0)
+	var target_fov: float = base_fov + minf(8.0, spd * 0.55) + (5.0 if boosting else 0.0)
+	fpv_cam.fov = lerpf(fpv_cam.fov, target_fov, delta * 5.5)
+	chase_cam.fov = lerpf(chase_cam.fov, 72.0 + minf(8.0, spd * 0.45) + (4.5 if boosting else 0.0), delta * 5.5)
 
-	_shake_amp = lerpf(_shake_amp, (0.012 if boosting else 0.002 * minf(1.0, spd / 14.0)), delta * 8.0)
-	fpv_cam.h_offset = sin(_time * 47.0) * _shake_amp
-	fpv_cam.v_offset = cos(_time * 53.0) * _shake_amp
+	_shake_amp = lerpf(_shake_amp, (0.006 if boosting else 0.0012 * minf(1.0, spd / 10.0)), delta * 8.0)
+	fpv_cam.h_offset = sin(_time * 42.0) * _shake_amp
+	fpv_cam.v_offset = cos(_time * 48.0) * _shake_amp
 
 	# Battery & rapid pad recharge
-	var on_pad: bool = is_perched or (pad_xz < 1.6 and agl < 1.8)
+	var on_pad: bool = is_perched or (pad_xz < 1.8 and agl < 1.8)
 	if on_pad:
-		battery_pct = minf(100.0, battery_pct + delta * (48.0 if is_perched else 25.0))
+		battery_pct = minf(100.0, battery_pct + delta * (50.0 if is_perched else 28.0))
 	else:
 		var drain_mult: float = 0.65 if upgrade_lipo_6s else 1.0
-		var drain: float = (battery_drain_base + throttle_norm * 0.32 + load_kg * 0.16 + (0.32 if boosting else 0.0)) * drain_mult * delta
+		var drain: float = (battery_drain_base + throttle_norm * 0.24 + load_kg * 0.12 + (0.24 if boosting else 0.0)) * drain_mult * delta
 		battery_pct = maxf(0.0, battery_pct - drain)
 		if battery_pct <= 0.0:
 			battery_depleted.emit()
 
 	# RF RSSI & optical static shader
 	var dist: float = global_position.distance_to(spawn_transform.origin)
-	var shed_penalty: float = 0.0 if upgrade_crossfire else (24.0 if global_position.distance_to(Vector3(-10.0, 1.5, -22.0)) < 7.2 else 0.0)
-	var dist_factor: float = 0.38 if upgrade_crossfire else 0.78
+	var shed_penalty: float = 0.0 if upgrade_crossfire else (20.0 if global_position.distance_to(Vector3(-10.0, 1.5, -22.0)) < 7.0 else 0.0)
+	var dist_factor: float = 0.35 if upgrade_crossfire else 0.68
 	rssi_dbm = -36.0 - dist * dist_factor - shed_penalty
-	var static_amt: float = clampf((-rssi_dbm - 62.0) / 42.0, 0.0, 0.85)
+	var static_amt: float = clampf((-rssi_dbm - 64.0) / 42.0, 0.0, 0.75)
 	_update_optics_shader(static_amt)
 
 func _step_stabilized(delta: float, fwd_in: float, str_in: float, yaw_in: float, thr_in: float, boosting: bool, load_kg: float) -> void:
@@ -536,35 +545,36 @@ func _step_stabilized(delta: float, fwd_in: float, str_in: float, yaw_in: float,
 	var right_dir := Vector3(cos(yaw_rad), 0.0, -sin(yaw_rad))
 	var lipo_spd: float = 1.15 if upgrade_lipo_6s else 1.0
 	var speed_cap: float = (max_horiz_speed * lipo_spd * (boost_multiplier if boosting else 1.0)) / sqrt(mass / dry_mass_kg)
-	var desired_vel := fwd_dir * (fwd_in * speed_cap) + right_dir * (str_in * speed_cap * 0.88)
-	# Direct vertical thrust + subtle look-to-dive/climb glide when flying forward
-	var look_glide: float = 0.0
-	if absf(thr_in) < 0.05 and fwd_in > 0.15 and absf(_gimbal_pitch) > 0.22:
-		look_glide = sin(_gimbal_pitch) * fwd_in * 4.8
-	desired_vel.y = thr_in * climb_speed * lipo_spd + look_glide
+	var desired_vel := fwd_dir * (fwd_in * speed_cap) + right_dir * (str_in * speed_cap * 0.85)
+	desired_vel.y = thr_in * climb_speed * lipo_spd
+
+	# Crisp active air-braking when releasing stick/keys; smooth acceleration when pushing
+	var has_horiz_in: bool = (absf(fwd_in) > 0.04 or absf(str_in) > 0.04)
+	var horiz_gain: float = 4.6 if has_horiz_in else 7.8
+	var vert_gain: float = 6.2 if absf(thr_in) > 0.04 else 8.5
 
 	var vel_err := desired_vel - linear_velocity
-	var force := Vector3(vel_err.x * 5.8, vel_err.y * 7.0 + 9.81, vel_err.z * 5.8) * mass
+	var force := Vector3(vel_err.x * horiz_gain, vel_err.y * vert_gain + 9.81, vel_err.z * horiz_gain) * mass
 	apply_central_force(force)
 
 	var tilt_rad: float = deg_to_rad(boost_tilt_deg if boosting else max_tilt_deg)
-	pitch_rad = lerpf(pitch_rad, -fwd_in * tilt_rad, clampf(delta * 9.5, 0.0, 1.0))
-	roll_rad = lerpf(roll_rad, -str_in * tilt_rad, clampf(delta * 9.5, 0.0, 1.0))
+	pitch_rad = lerpf(pitch_rad, -fwd_in * tilt_rad, clampf(delta * 7.5, 0.0, 1.0))
+	roll_rad = lerpf(roll_rad, -str_in * tilt_rad, clampf(delta * 7.5, 0.0, 1.0))
 
-	# Smooth spring-damped Chase Camera & crisp FPV attitude
-	_chase_yaw = lerp_angle(_chase_yaw, yaw_rad, clampf(delta * 6.5, 0.0, 1.0))
-	gimbal_pivot.rotation = Vector3(pitch_rad + _gimbal_pitch, yaw_rad, roll_rad)
+	# Smooth Chase Camera + Horizon-Stabilized FPV Gimbal (no dizzying camera lurch)
+	_chase_yaw = lerp_angle(_chase_yaw, yaw_rad, clampf(delta * 7.5, 0.0, 1.0))
+	gimbal_pivot.rotation = Vector3(_gimbal_pitch + pitch_rad * 0.22, yaw_rad, roll_rad * 0.18)
 	visual_rig.rotation = Vector3(pitch_rad, yaw_rad, roll_rad)
-	chase_pivot.rotation = Vector3(0.0, _chase_yaw, roll_rad * 0.25)
+	chase_pivot.rotation = Vector3(clampf(_gimbal_pitch * 0.45, -0.45, 0.18), _chase_yaw, roll_rad * 0.16)
 	drop_cam.rotation = Vector3(-PI * 0.5, yaw_rad, 0.0)
 
-	throttle_norm = clampf(0.42 + thr_in * 0.3 + Vector2(fwd_in, str_in).length() * 0.22 + load_kg * 0.1 + (0.22 if boosting else 0.0), 0.1, 1.0)
+	throttle_norm = clampf(0.40 + thr_in * 0.28 + Vector2(fwd_in, str_in).length() * 0.22 + load_kg * 0.08 + (0.20 if boosting else 0.0), 0.1, 1.0)
 
 func _step_acro(delta: float, fwd_in: float, str_in: float, yaw_in: float, thr_in: float, boosting: bool) -> void:
 	var local_torque := Vector3(-fwd_in * acro_pitch_rate, yaw_in * yaw_rate_rad, -str_in * acro_roll_rate)
-	apply_torque(global_transform.basis * local_torque * mass * 2.2)
+	apply_torque(global_transform.basis * local_torque * mass * 2.0)
 
-	var thr: float = clampf(0.48 + thr_in * 0.45 + (0.2 if boosting else 0.0), 0.05, 1.0)
+	var thr: float = clampf(0.48 + thr_in * 0.42 + (0.18 if boosting else 0.0), 0.05, 1.0)
 	throttle_norm = thr
 	apply_central_force(global_transform.basis.y * (mass * 9.81 * acro_thrust_ratio * thr))
 
@@ -576,16 +586,16 @@ func _step_acro(delta: float, fwd_in: float, str_in: float, yaw_in: float, thr_i
 
 func _step_carried_payload(delta: float) -> void:
 	var rest := Vector3(0.0, -winch_length, 0.0)
-	var sway_scale: float = 0.45 if upgrade_gyro_winch else 1.0
-	var spring := (rest - _pendulum_offset) * 24.0
-	var inertia_pull := -linear_velocity * 0.075 * sway_scale
-	var wind_pull := wind_vector * 0.06 * sway_scale
+	var sway_scale: float = 0.40 if upgrade_gyro_winch else 0.78
+	var spring := (rest - _pendulum_offset) * 26.0
+	var inertia_pull := -linear_velocity * 0.065 * sway_scale
+	var wind_pull := wind_vector * 0.045 * sway_scale
 	_pendulum_vel += (spring + inertia_pull + wind_pull) * delta
-	_pendulum_vel *= maxf(0.0, 1.0 - delta * 4.2)
+	_pendulum_vel *= maxf(0.0, 1.0 - delta * 4.8)
 	_pendulum_offset = (_pendulum_offset + _pendulum_vel * delta).normalized() * winch_length
 
 	carried_item.global_position = global_position + _pendulum_offset
-	carried_item.global_rotation = Vector3(pitch_rad * 0.6 * sway_scale, yaw_rad, roll_rad * 0.6 * sway_scale)
+	carried_item.global_rotation = Vector3(pitch_rad * 0.55 * sway_scale, yaw_rad, roll_rad * 0.55 * sway_scale)
 
 	var bank_deg: float = 0.0 if upgrade_gyro_winch else rad_to_deg(maxf(absf(pitch_rad), absf(roll_rad)))
 	carried_item.tick_carried(delta, bank_deg, is_raining and not upgrade_waterproof)
@@ -598,10 +608,11 @@ func _update_ballistic_drop_ring() -> void:
 	if carried_item == null:
 		_drop_ring.visible = false
 		_was_on_target = false
+		is_target_locked = false
 		for bead: MeshInstance3D in _arc_beads:
 			bead.visible = false
 		return
-	# Predict where payload lands if released right now (0.5 * g * t^2)
+
 	var p: Vector3 = carried_item.global_position
 	var v: Vector3 = linear_velocity
 	var land_pos: Vector3 = p
@@ -619,19 +630,19 @@ func _update_ballistic_drop_ring() -> void:
 	_drop_ring.visible = true
 	_drop_ring.global_position = land_pos
 	var dist_oh: float = Vector2(land_pos.x, land_pos.z + 38.4).length()
-	var on_target: bool = dist_oh < 2.2
+	var on_target: bool = dist_oh < 2.65
+	is_target_locked = on_target
 	if on_target and not _was_on_target and _lock_ping_cd <= 0.0:
 		_lock_ping_cd = 1.25
 		drop_target_locked.emit()
 	_was_on_target = on_target
 
-	var col: Color = Color(1.0, 0.84, 0.22, 0.92) if on_target else Color(0.32, 0.95, 0.72, 0.65)
+	var col: Color = Color(1.0, 0.84, 0.22, 0.95) if on_target else Color(0.32, 0.95, 0.72, 0.65)
 	_drop_ring_mat.albedo_color = col
 	_drop_ring_mat.emission = col
-	var s: float = (1.15 + sin(_time * 12.0) * 0.1) if on_target else 1.0
+	var s: float = (1.18 + sin(_time * 12.0) * 0.1) if on_target else 1.0
 	_drop_ring.scale = Vector3(s, s, s)
 
-	# Render 8-bead ballistic throw arc from payload to landing ring
 	for bi: int in _arc_beads.size():
 		var frac: float = float(bi + 1) / float(_arc_beads.size() + 1)
 		var bt: float = land_t * frac
@@ -648,7 +659,7 @@ func hook_item(item: PayloadItem) -> void:
 	carried_item.attach_to_drone()
 	_pendulum_offset = Vector3(0.0, -winch_length, 0.0)
 	_pendulum_vel = Vector3.ZERO
-	_shake_amp = 0.018
+	_shake_amp = 0.014
 	cargo_changed.emit(carried_item)
 
 func release_cargo() -> PayloadItem:
@@ -656,7 +667,15 @@ func release_cargo() -> PayloadItem:
 		return null
 	var released := carried_item
 	carried_item = null
-	released.release_with_velocity(linear_velocity)
+	var release_vel: Vector3 = linear_velocity
+	# Smart Target-Lock Drop Assist: gentle nudge toward the drop zone when locked
+	if is_target_locked:
+		var target_pt := Vector3(0.0, 1.8, -38.4)
+		var to_t: Vector3 = target_pt - released.global_position
+		var horiz_nudge := Vector3(to_t.x, 0.0, to_t.z) * 0.42
+		release_vel = release_vel.lerp(Vector3(horiz_nudge.x, release_vel.y, horiz_nudge.z), 0.35)
+	is_target_locked = false
+	released.release_with_velocity(release_vel)
 	cargo_changed.emit(null)
 	return released
 
@@ -666,6 +685,7 @@ func reset_to_pad() -> void:
 		carried_item = null
 		cargo_changed.emit(null)
 	is_perched = false
+	is_target_locked = false
 	global_transform = spawn_transform
 	linear_velocity = Vector3.ZERO
 	angular_velocity = Vector3.ZERO
@@ -673,7 +693,7 @@ func reset_to_pad() -> void:
 	_chase_yaw = 0.0
 	pitch_rad = 0.0
 	roll_rad = 0.0
-	_gimbal_pitch = -0.12
+	_gimbal_pitch = -0.14
 
 func _update_optics_shader(static_amt: float) -> void:
 	var mat := optics_rect.material as ShaderMaterial
