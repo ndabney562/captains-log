@@ -490,7 +490,7 @@ func _build_photogrammetry_env() -> void:
 	var rock_p := "res://assets/models/env/rock_moss_set_01/rock_moss_set_01_1k.gltf"
 	for _i in 24:
 		var rx: float = rng.randf_range(-20.0, 20.0)
-		var rz: float = rng.randf_range(-44.0, -4.0)
+		var rz: float = rng.randf_range(-44.0, -5.0)
 		var px: float = sin((rz + 4.0) * 0.16) * 1.45
 		if absf(rx - px) < 2.6:
 			continue
@@ -501,7 +501,7 @@ func _build_photogrammetry_env() -> void:
 	var fern_p := "res://assets/models/env/fern_02/fern_02_1k.gltf"
 	for _i in 42:
 		var fx: float = rng.randf_range(-16.0, 16.0)
-		var fz: float = rng.randf_range(-43.0, -3.5)
+		var fz: float = rng.randf_range(-43.0, -4.5)
 		var px: float = sin((fz + 4.0) * 0.16) * 1.45
 		if absf(fx - px) < 2.1:
 			continue
@@ -525,7 +525,7 @@ func _build_photogrammetry_env() -> void:
 	var grass_p := "res://assets/models/env/grass_medium_01/grass_medium_01_1k.gltf"
 	for _i in 56:
 		var gx: float = rng.randf_range(-14.0, 14.0)
-		var gz: float = rng.randf_range(-42.0, -3.0)
+		var gz: float = rng.randf_range(-42.0, -4.5)
 		var px: float = sin((gz + 4.0) * 0.16) * 1.45
 		if absf(gx - px) < 1.85:
 			continue

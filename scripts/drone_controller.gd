@@ -84,6 +84,8 @@ var _prop_wash: GPUParticles3D
 var _drop_ring: MeshInstance3D
 var _drop_ring_mat: StandardMaterial3D
 
+var _mouse_grace: float = 0.35
+
 func _ready() -> void:
 	mass = dry_mass_kg
 	linear_damp = 0.72
@@ -322,7 +324,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		_set_mouse_capture(true)
 		return
 
-	if event is InputEventMouseMotion and _mouse_captured:
+	if event is InputEventMouseMotion and _mouse_grace <= 0.0 and _mouse_captured:
 		yaw_rad -= event.relative.x * mouse_sensitivity
 		_gimbal_pitch = clampf(_gimbal_pitch - event.relative.y * mouse_sensitivity * 0.72, -1.25, 0.35)
 
@@ -354,6 +356,8 @@ func _apply_camera_mode() -> void:
 	camera_mode_changed.emit(names[int(cam_mode)])
 
 func _physics_process(delta: float) -> void:
+	if _mouse_grace > 0.0:
+		_mouse_grace -= delta
 	if battery_pct <= 0.0:
 		return
 	_time += delta
