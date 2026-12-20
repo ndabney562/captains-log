@@ -63,7 +63,9 @@ var _run_timer: float = 0.0
 var _trick_under_line: bool = false
 var _trick_roof_skim: bool = false
 var _trick_low_razor: bool = false
+var _trick_windmill: bool = false
 var _run_bonus_pts: int = 0
+var sfx: SfxSynth
 
 func _ready() -> void:
 	drone = get_node(drone_path) as DroneController
@@ -83,6 +85,10 @@ func _ready() -> void:
 	hud_updated.connect(hud.update_telemetry)
 	toast_requested.connect(hud.show_toast)
 	stunt_triggered.connect(hud.show_stunt_popup)
+
+	sfx = SfxSynth.new()
+	sfx.name = "SfxSynth"
+	add_child(sfx)
 
 	upgrades = UpgradeManager.new()
 	upgrades.name = "UpgradeManager"
@@ -107,7 +113,15 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("cycle_weather"):
 		_apply_weather((weather_idx + 1) % 3)
 	if event is InputEventKey and event.pressed and not event.echo:
-		if event.keycode == KEY_U:
+		if event.keycode == KEY_R:
+			if drone != null:
+				if drone.carried_item != null:
+					var ci: PayloadItem = drone.carried_item
+					drone.release_item()
+					ci.respawn_to_table()
+				drone.reset_to_pad()
+				toast_requested.emit("RESET TO PORCH CHARGING PAD", false)
+		elif event.keycode == KEY_U:
 			_upgrade_menu_open = not _upgrade_menu_open
 			if hud != null:
 				hud.refresh_upgrade_panel(upgrades, score, _upgrade_menu_open)
@@ -146,8 +160,11 @@ func _physics_process(delta: float) -> void:
 			_trick_under_line = false
 			_trick_roof_skim = false
 			_trick_low_razor = false
+			_trick_windmill = false
 			_run_bonus_pts = 0
-			toast_requested.emit("HOOKED %s! Thread the clothesline or buzz the shed for style bonuses!" % current_req.display_name.to_upper(), false)
+			if sfx != null:
+				sfx.play_pickup()
+			toast_requested.emit("HOOKED %s! Buzz the windmill, shed, or clothesline for style!" % current_req.display_name.to_upper(), false)
 
 	# Live aerial stunt & risk-reward trick tracking while carrying cargo
 	if drone.carried_item != null:
@@ -158,17 +175,26 @@ func _physics_process(delta: float) -> void:
 			_trick_under_line = true
 			_run_bonus_pts += 150
 			score += 150
+			if sfx != null: sfx.play_stunt()
 			stunt_triggered.emit("UNDER THE CLOTHESLINE", "+150 STYLE", Color(0.28, 0.96, 1.0))
 		if not _trick_roof_skim and Vector2(dp.x + 10.0, dp.z + 22.0).length() < 3.8 and dp.y > 2.9 and dp.y < 5.2 and spd > 5.0:
 			_trick_roof_skim = true
 			_run_bonus_pts += 150
 			score += 150
+			if sfx != null: sfx.play_stunt()
 			stunt_triggered.emit("SHED ROOF SKIM", "+150 STYLE", Color(1.0, 0.78, 0.28))
 		if not _trick_low_razor and dp.z < -8.0 and dp.z > -35.0 and dp.y < 1.85 and spd > 11.5:
 			_trick_low_razor = true
 			_run_bonus_pts += 120
 			score += 120
+			if sfx != null: sfx.play_stunt()
 			stunt_triggered.emit("LOW-ALTITUDE RAZOR", "+120 STYLE", Color(0.38, 1.0, 0.68))
+		if not _trick_windmill and Vector2(dp.x - 9.5, dp.z + 26.5).length() < 4.4 and dp.y > 2.2 and dp.y < 7.8 and spd > 5.5:
+			_trick_windmill = true
+			_run_bonus_pts += 200
+			score += 200
+			if sfx != null: sfx.play_stunt()
+			stunt_triggered.emit("WINDMILL SLALOM", "+200 STYLE", Color(1.0, 0.56, 0.92))
 
 	# Check mud puddle hazard on any falling item
 	for it in items:
@@ -238,19 +264,23 @@ func _on_payload_delivered(item: PayloadItem, is_skill_shot: bool) -> void:
 	streak = mini(5, streak + 1)
 	drone.battery_pct = minf(100.0, drone.battery_pct + 20.0)
 	item.respawn_to_table()
+	var is_new_rec: bool = false
 	if upgrades != null:
-		upgrades.record_delivery(score, streak)
+		is_new_rec = upgrades.record_delivery(score, streak, _run_timer)
 		if hud != null and _upgrade_menu_open:
 			hud.refresh_upgrade_panel(upgrades, score, true)
+	if sfx != null:
+		sfx.play_delivery(is_skill_shot)
 	var wb := get_node_or_null("../HomesteadWorldBuilder") as HomesteadWorldBuilder
 	if wb != null:
 		wb.spawn_delivery_burst(is_skill_shot)
 
+	var medal: String = "GOLD" if _run_timer < 7.5 else ("SILVER" if _run_timer < 11.0 else "BRONZE")
+	var rec_tag: String = " · NEW RECORD!" if is_new_rec else ""
 	if is_skill_shot:
-		stunt_triggered.emit("RANK %s · CRESCENT BULLSEYE 2x" % grade, "%.1fs  +%d PTS" % [_run_timer, pts], Color(1.0, 0.84, 0.22))
+		stunt_triggered.emit("RANK %s [%s] · CRESCENT BULLSEYE 2x" % [grade, medal], "%.1fs%s  +%d PTS" % [_run_timer, rec_tag, pts], Color(1.0, 0.84, 0.22))
 	else:
-		var speed_tag: String = " · EXPRESS" if express_bonus > 0 else ""
-		stunt_triggered.emit("RANK %s · %s DELIVERED%s" % [grade, item.display_name.to_upper(), speed_tag], "%.1fs  +%d PTS" % [_run_timer, pts], Color(0.35, 1.0, 0.68))
+		stunt_triggered.emit("RANK %s [%s] · %s DELIVERED" % [grade, medal, item.display_name.to_upper()], "%.1fs%s  +%d PTS" % [_run_timer, rec_tag, pts], Color(0.35, 1.0, 0.68))
 
 	if deliveries == 3 and weather_idx == 0:
 		_apply_weather(1)
@@ -260,6 +290,7 @@ func _on_payload_delivered(item: PayloadItem, is_skill_shot: bool) -> void:
 
 func _on_item_ruined(_item: PayloadItem, reason: String) -> void:
 	streak = 1
+	if sfx != null: sfx.play_alert()
 	toast_requested.emit(reason, true)
 
 func _on_battery_depleted() -> void:

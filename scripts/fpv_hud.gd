@@ -195,7 +195,7 @@ func update_telemetry(s: Dictionary) -> void:
 	if carrying.is_empty():
 		objective_lbl.text = "1. SWOOP OVER THE GLOWING %s ON THE TABLE TO AUTO-HOOK" % str(s.get("req_name", "")).to_upper()
 		objective_lbl.add_theme_color_override("font_color", Color(0.42, 1.0, 0.74))
-		cargo_lbl.text = "MAG-WINCH: READY  |  WASD Fly · Mouse/Q/E Turn · Space/C Alt · Shift Boost · F/Click Drop · U Upgrades · M Acro · V Cam · T Weather"
+		cargo_lbl.text = "MAG-WINCH: READY  |  WASD Fly · Mouse/Q/E Turn · Space/C Alt · Shift Boost · F/Click Drop · U Upgrades · R Reset · M Acro · V Cam · T Weather"
 	else:
 		objective_lbl.text = "2. DELIVER %s TO THE OUTHOUSE — PRESS [F] OR CLICK TO DROP (CRESCENT VENT = 2x!)" % carrying.to_upper()
 		objective_lbl.add_theme_color_override("font_color", Color(1.0, 0.84, 0.34))
@@ -236,8 +236,9 @@ func refresh_upgrade_panel(upgrades: UpgradeManager, score: int, is_open: bool) 
 		var tag: String = "[INSTALLED]" if installed else ("[%s] %d pts" % [str(item["key"]), int(item["cost"])])
 		lines.append("%s  %s\n    %s" % [tag, str(item["name"]), str(item["desc"])])
 	lines.append("")
-	lines.append("CAREER BEST: %d pts  |  BEST STREAK: x%d  |  DELIVERIES: %d" % [
-		upgrades.best_score, upgrades.best_streak, upgrades.total_deliveries
+	var rec_str: String = ("%.1fs" % upgrades.fastest_run_sec) if upgrades.fastest_run_sec < 900.0 else "--"
+	lines.append("BEST: %d pts | STREAK: x%d | RUNS: %d | FASTEST: %s" % [
+		upgrades.best_score, upgrades.best_streak, upgrades.total_deliveries, rec_str
 	])
 	_upgrade_body.text = "\n".join(lines)
 

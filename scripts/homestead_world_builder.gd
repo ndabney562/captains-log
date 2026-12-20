@@ -14,6 +14,7 @@ class_name HomesteadWorldBuilder
 @export var supply_items_path: NodePath
 
 var _laundry_pivots: Array[Node3D] = []
+var _windmill_hub: Node3D
 var _pickup_spot: SpotLight3D
 var _tether_mesh: ImmediateMesh
 var _rain_particles: GPUParticles3D
@@ -62,6 +63,7 @@ func _ready() -> void:
 	_build_porch_cabin_and_shed(wood_mat, tin_mat)
 	_build_clothesline(wood_mat)
 	_build_split_rail_fence(wood_mat)
+	_build_windmill_and_crates(wood_mat, tin_mat)
 	_build_photogrammetry_env()
 	_build_photogrammetry_forest()
 	_build_beacons_and_tether()
@@ -578,6 +580,90 @@ func _build_photogrammetry_forest() -> void:
 		var m2: String = fir_path if (j % 2 == 0) else pine_path
 		_spawn_gltf(m2, forest, Vector3(ox, ogy - 0.18, oz), rng.randf() * TAU, rng.randf_range(5.4, 8.6))
 
+func _build_windmill_and_crates(wood_mat: StandardMaterial3D, tin_mat: StandardMaterial3D) -> void:
+	var wm := Node3D.new()
+	wm.name = "HomesteadWindmill"
+	var wx: float = 9.5
+	var wz: float = -26.5
+	var wy: float = get_terrain_height(wx, wz)
+	wm.position = Vector3(wx, wy, wz)
+	add_child(wm)
+
+	# 4 angled timber lattice legs
+	for leg_i in 4:
+		var ang: float = float(leg_i) * (PI * 0.5) + PI * 0.25
+		var leg := MeshInstance3D.new()
+		var lm := BoxMesh.new()
+		lm.size = Vector3(0.16, 6.4, 0.16)
+		leg.mesh = lm
+		leg.material_override = wood_mat
+		leg.position = Vector3(cos(ang) * 0.65, 3.1, sin(ang) * 0.65)
+		leg.rotation = Vector3(-sin(ang) * 0.14, 0.0, cos(ang) * 0.14)
+		wm.add_child(leg)
+
+	# Tower collision body
+	var tbody := StaticBody3D.new()
+	var tcol := CollisionShape3D.new()
+	var tbox := BoxShape3D.new()
+	tbox.size = Vector3(1.1, 6.2, 1.1)
+	tcol.shape = tbox
+	tcol.position = Vector3(0.0, 3.1, 0.0)
+	tbody.add_child(tcol)
+	wm.add_child(tbody)
+
+	# Spinning 4-blade rotor hub facing the flight corridor
+	_windmill_hub = Node3D.new()
+	_windmill_hub.position = Vector3(-0.35, 5.8, 0.0)
+	_windmill_hub.rotation.y = PI * 0.5
+	wm.add_child(_windmill_hub)
+
+	var hub_cap := MeshInstance3D.new()
+	var hcm := CylinderMesh.new()
+	hcm.top_radius = 0.22; hcm.bottom_radius = 0.22; hcm.height = 0.45
+	hub_cap.mesh = hcm; hub_cap.material_override = tin_mat
+	hub_cap.rotation.x = PI * 0.5
+	_windmill_hub.add_child(hub_cap)
+
+	for b_i in 4:
+		var blade_p := Node3D.new()
+		blade_p.rotation.z = float(b_i) * (PI * 0.5)
+		var blade := MeshInstance3D.new()
+		var bm := BoxMesh.new()
+		bm.size = Vector3(0.36, 2.2, 0.04)
+		blade.mesh = bm; blade.material_override = tin_mat
+		blade.position = Vector3(0.0, 1.25, 0.14)
+		blade.rotation.y = 0.22
+		blade_p.add_child(blade)
+		_windmill_hub.add_child(blade_p)
+
+	# Knockable backyard physics crate pyramid (6 RigidBody3D crates)
+	var crate_root := Node3D.new()
+	crate_root.name = "PhysicsCrates"
+	add_child(crate_root)
+	var cx0: float = -4.6
+	var cz0: float = -15.5
+	var cy0: float = get_terrain_height(cx0, cz0)
+	var offsets: Array[Vector3] = [
+		Vector3(-0.62, 0.30, 0.0), Vector3(0.0, 0.30, 0.0), Vector3(0.62, 0.30, 0.0),
+		Vector3(-0.31, 0.90, 0.0), Vector3(0.31, 0.90, 0.0),
+		Vector3(0.0, 1.50, 0.0)
+	]
+	var cmesh := BoxMesh.new()
+	cmesh.size = Vector3(0.56, 0.56, 0.56)
+	var cshape := BoxShape3D.new()
+	cshape.size = Vector3(0.56, 0.56, 0.56)
+	for off: Vector3 in offsets:
+		var rb := RigidBody3D.new()
+		rb.mass = 1.4
+		rb.position = Vector3(cx0 + off.x, cy0 + off.y, cz0 + off.z)
+		var mi := MeshInstance3D.new()
+		mi.mesh = cmesh; mi.material_override = wood_mat
+		rb.add_child(mi)
+		var col := CollisionShape3D.new()
+		col.shape = cshape
+		rb.add_child(col)
+		crate_root.add_child(rb)
+
 func _build_beacons_and_tether() -> void:
 	# Subtle warm overhead SpotLight3D illuminating the requested supply on the table (no arcade neon tubes)
 	_pickup_spot = SpotLight3D.new()
@@ -630,6 +716,8 @@ func _process(delta: float) -> void:
 
 	for i in _laundry_pivots.size():
 		_laundry_pivots[i].rotation.x = 0.14 + sin(_time * (2.6 + wind_mag * 0.5) + float(i) * 1.1) * (0.14 + wind_mag * 0.06)
+	if _windmill_hub != null:
+		_windmill_hub.rotation.z += delta * (1.1 + wind_mag * 1.15)
 
 	if _mission != null:
 		if _pickup_spot != null:

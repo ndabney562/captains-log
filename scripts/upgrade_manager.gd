@@ -53,6 +53,7 @@ var unlocked: Dictionary = {
 var best_score: int = 0
 var best_streak: int = 1
 var total_deliveries: int = 0
+var fastest_run_sec: float = 999.0
 
 func _ready() -> void:
 	load_stats()
@@ -75,17 +76,23 @@ func try_purchase(index: int, available_score: int) -> Dictionary:
 	upgrades_changed.emit(unlocked)
 	return {"ok": true, "cost": cost, "name": item["name"], "msg": "INSTALLED: %s!" % item["name"].to_upper()}
 
-func record_delivery(current_score: int, current_streak: int) -> void:
+func record_delivery(current_score: int, current_streak: int, run_sec: float = 999.0) -> bool:
 	total_deliveries += 1
 	best_score = maxi(best_score, current_score)
 	best_streak = maxi(best_streak, current_streak)
+	var is_record: bool = false
+	if run_sec > 0.5 and run_sec < fastest_run_sec:
+		fastest_run_sec = run_sec
+		is_record = true
 	save_stats()
+	return is_record
 
 func save_stats() -> void:
 	var cfg := ConfigFile.new()
 	cfg.set_value("stats", "best_score", best_score)
 	cfg.set_value("stats", "best_streak", best_streak)
 	cfg.set_value("stats", "total_deliveries", total_deliveries)
+	cfg.set_value("stats", "fastest_run_sec", fastest_run_sec)
 	for k in unlocked.keys():
 		cfg.set_value("upgrades", k, unlocked[k])
 	cfg.save(SAVE_PATH)
@@ -97,5 +104,6 @@ func load_stats() -> void:
 	best_score = int(cfg.get_value("stats", "best_score", 0))
 	best_streak = int(cfg.get_value("stats", "best_streak", 1))
 	total_deliveries = int(cfg.get_value("stats", "total_deliveries", 0))
+	fastest_run_sec = float(cfg.get_value("stats", "fastest_run_sec", 999.0))
 	for k in unlocked.keys():
 		unlocked[k] = bool(cfg.get_value("upgrades", k, false))
