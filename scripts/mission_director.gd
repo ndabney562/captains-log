@@ -6,6 +6,7 @@ class_name MissionDirector
 
 signal hud_updated(state: Dictionary)
 signal toast_requested(message: String, is_alert: bool)
+signal stunt_triggered(title: String, pts_text: String, accent: Color)
 
 const REQUEST_QUOTES := {
 	"tp": [
@@ -81,6 +82,7 @@ func _ready() -> void:
 	drone.battery_depleted.connect(_on_battery_depleted)
 	hud_updated.connect(hud.update_telemetry)
 	toast_requested.connect(hud.show_toast)
+	stunt_triggered.connect(hud.show_stunt_popup)
 
 	upgrades = UpgradeManager.new()
 	upgrades.name = "UpgradeManager"
@@ -156,17 +158,17 @@ func _physics_process(delta: float) -> void:
 			_trick_under_line = true
 			_run_bonus_pts += 150
 			score += 150
-			toast_requested.emit("STYLE BONUS: UNDER THE CLOTHESLINE! +150 pts", false)
+			stunt_triggered.emit("UNDER THE CLOTHESLINE", "+150 STYLE", Color(0.28, 0.96, 1.0))
 		if not _trick_roof_skim and Vector2(dp.x + 10.0, dp.z + 22.0).length() < 3.8 and dp.y > 2.9 and dp.y < 5.2 and spd > 5.0:
 			_trick_roof_skim = true
 			_run_bonus_pts += 150
 			score += 150
-			toast_requested.emit("STYLE BONUS: SHED ROOF SKIM! +150 pts", false)
+			stunt_triggered.emit("SHED ROOF SKIM", "+150 STYLE", Color(1.0, 0.78, 0.28))
 		if not _trick_low_razor and dp.z < -8.0 and dp.z > -35.0 and dp.y < 1.85 and spd > 11.5:
 			_trick_low_razor = true
 			_run_bonus_pts += 120
 			score += 120
-			toast_requested.emit("STYLE BONUS: LOW-ALTITUDE RAZOR! +120 pts", false)
+			stunt_triggered.emit("LOW-ALTITUDE RAZOR", "+120 STYLE", Color(0.38, 1.0, 0.68))
 
 	# Check mud puddle hazard on any falling item
 	for it in items:
@@ -204,7 +206,9 @@ func _physics_process(delta: float) -> void:
 		"integrity": drone.carried_item.integrity if drone.carried_item != null else 100.0,
 		"wind": drone.wind_vector.length(),
 		"pitch": drone.pitch_rad,
-		"roll": drone.roll_rad
+		"roll": drone.roll_rad,
+		"run_timer": _run_timer,
+		"boosting": Input.is_action_pressed("boost")
 	})
 
 func _pick_next_request() -> void:
@@ -243,10 +247,10 @@ func _on_payload_delivered(item: PayloadItem, is_skill_shot: bool) -> void:
 		wb.spawn_delivery_burst(is_skill_shot)
 
 	if is_skill_shot:
-		toast_requested.emit("[%s] CRESCENT-MOON BULLSEYE 2x! %.1fs (+%d pts)" % [grade, _run_timer, pts], false)
+		stunt_triggered.emit("RANK %s · CRESCENT BULLSEYE 2x" % grade, "%.1fs  +%d PTS" % [_run_timer, pts], Color(1.0, 0.84, 0.22))
 	else:
-		var speed_tag: String = " · EXPRESS!" if express_bonus > 0 else ""
-		toast_requested.emit("[%s] DELIVERED %s in %.1fs%s (+%d pts)" % [grade, item.display_name.to_upper(), _run_timer, speed_tag, pts], false)
+		var speed_tag: String = " · EXPRESS" if express_bonus > 0 else ""
+		stunt_triggered.emit("RANK %s · %s DELIVERED%s" % [grade, item.display_name.to_upper(), speed_tag], "%.1fs  +%d PTS" % [_run_timer, pts], Color(0.35, 1.0, 0.68))
 
 	if deliveries == 3 and weather_idx == 0:
 		_apply_weather(1)
@@ -273,21 +277,21 @@ func _apply_weather(idx: int) -> void:
 	var lookdev := get_node_or_null("../PBRLookdevLoader") as PBRLookdevLoader
 	if lookdev != null:
 		lookdev.load_hdri("res://assets/textures/sky_storm.hdr" if idx == 1 else "res://assets/textures/sky_golden_hour.hdr")
-	if idx == 0: # Golden Hour
-		sun.light_color = Color(1.0, 0.82, 0.60)
-		sun.light_energy = 2.1
-		env.volumetric_fog_density = 0.008
-		env.volumetric_fog_albedo = Color(0.92, 0.78, 0.64)
-		env.tonemap_exposure = 1.08
+	if idx == 0: # Golden Hour (crisp filmic contrast, rich shadows)
+		sun.light_color = Color(1.0, 0.78, 0.52)
+		sun.light_energy = 1.85
+		env.volumetric_fog_density = 0.0042
+		env.volumetric_fog_albedo = Color(0.96, 0.80, 0.60)
+		env.tonemap_exposure = 0.84
 	elif idx == 1: # Rainstorm
 		sun.light_color = Color(0.68, 0.78, 0.88)
 		sun.light_energy = 0.75
-		env.volumetric_fog_density = 0.022
+		env.volumetric_fog_density = 0.014
 		env.volumetric_fog_albedo = Color(0.45, 0.52, 0.58)
-		env.tonemap_exposure = 0.94
+		env.tonemap_exposure = 0.82
 	else: # Night Run
 		sun.light_color = Color(0.42, 0.56, 0.78)
-		sun.light_energy = 0.22
-		env.volumetric_fog_density = 0.018
+		sun.light_energy = 0.24
+		env.volumetric_fog_density = 0.012
 		env.volumetric_fog_albedo = Color(0.08, 0.12, 0.18)
-		env.tonemap_exposure = 0.88
+		env.tonemap_exposure = 0.86

@@ -26,6 +26,12 @@ var _wp_label: String = ""
 var _wp_is_pickup: bool = true
 var _upgrade_panel: PanelContainer
 var _upgrade_body: Label
+var _stunt_panel: PanelContainer
+var _stunt_title: Label
+var _stunt_pts: Label
+var _stunt_timer: float = 0.0
+var _speed_cur: float = 0.0
+var _is_boosting: bool = false
 
 func _ready() -> void:
 	_apply_studio_theme()
@@ -35,6 +41,7 @@ func _ready() -> void:
 	_osd_canvas.draw.connect(_draw_osd_overlay)
 	add_child(_osd_canvas)
 	_build_upgrade_panel()
+	_build_stunt_popup()
 
 func _make_glass(border_col: Color, radius: int = 8) -> StyleBoxFlat:
 	var sb := StyleBoxFlat.new()
@@ -58,14 +65,16 @@ func _apply_studio_theme() -> void:
 
 	telemetry_lbl.add_theme_color_override("font_color", Color(0.92, 0.98, 1.0))
 	telemetry_lbl.add_theme_font_size_override("font_size", 14)
-	objective_lbl.add_theme_color_override("font_color", Color(0.42, 1.0, 0.74))
-	objective_lbl.add_theme_font_size_override("font_size", 16)
+	objective_lbl.add_theme_color_override("font_color", Color(0.48, 1.0, 0.76))
+	objective_lbl.add_theme_font_size_override("font_size", 15)
+	objective_lbl.add_theme_stylebox_override("normal", _make_glass(Color(0.32, 1.0, 0.68, 0.42), 16))
 	intercom_title.add_theme_color_override("font_color", Color(1.0, 0.72, 0.36))
 	intercom_item.add_theme_color_override("font_color", Color(1.0, 1.0, 1.0))
 	intercom_item.add_theme_font_size_override("font_size", 16)
 	intercom_quote.add_theme_color_override("font_color", Color(0.80, 0.88, 0.94))
 	cargo_lbl.add_theme_color_override("font_color", Color(0.82, 0.94, 1.0))
-	toast_lbl.add_theme_font_size_override("font_size", 17)
+	toast_lbl.add_theme_font_size_override("font_size", 16)
+	toast_lbl.add_theme_stylebox_override("normal", _make_glass(Color(0.65, 0.88, 1.0, 0.35), 14))
 
 	var p_bg := StyleBoxFlat.new()
 	p_bg.bg_color = Color(1, 1, 1, 0.14)
@@ -81,6 +90,11 @@ func _process(delta: float) -> void:
 		_toast_timer -= delta
 		if _toast_timer <= 0.0:
 			toast_lbl.visible = false
+	if _stunt_timer > 0.0 and _stunt_panel != null:
+		_stunt_timer -= delta
+		_stunt_panel.modulate.a = clampf(_stunt_timer * 1.6, 0.0, 1.0)
+		if _stunt_timer <= 0.0:
+			_stunt_panel.visible = false
 	_update_3d_waypoint()
 	if _osd_canvas != null:
 		_osd_canvas.queue_redraw()
@@ -138,6 +152,15 @@ func _draw_osd_overlay() -> void:
 	_osd_canvas.draw_line(center + Vector2(-14, 0), center + Vector2(-5, 0), Color(1, 1, 1, 0.85), 1.8)
 	_osd_canvas.draw_line(center + Vector2(5, 0), center + Vector2(14, 0), Color(1, 1, 1, 0.85), 1.8)
 
+	# Vertical Speed / Boost Bar to right of boresight
+	var bar_x: float = center.x + 108.0
+	var bar_h: float = 92.0
+	var fill_t: float = clampf(_speed_cur / 22.0, 0.0, 1.0)
+	_osd_canvas.draw_rect(Rect2(bar_x, center.y - bar_h * 0.5, 5.0, bar_h), Color(0.05, 0.08, 0.12, 0.55), true)
+	var bar_col: Color = Color(0.22, 0.92, 1.0, 0.92) if _is_boosting else Color(0.42, 1.0, 0.74, 0.82)
+	var fh: float = bar_h * fill_t
+	_osd_canvas.draw_rect(Rect2(bar_x, center.y + bar_h * 0.5 - fh, 5.0, fh), bar_col, true)
+
 	# 3D Projected Waypoint Diamond
 	if _wp_visible:
 		var wc := Color(0.32, 1.0, 0.68, 0.95) if _wp_is_pickup else Color(1.0, 0.82, 0.28, 0.95)
@@ -153,11 +176,15 @@ func _draw_osd_overlay() -> void:
 func update_telemetry(s: Dictionary) -> void:
 	_pitch = float(s.get("pitch", 0.0))
 	_roll = float(s.get("roll", 0.0))
+	_speed_cur = float(s.get("spd", 0.0))
+	_is_boosting = bool(s.get("boosting", false))
 	var volts := 13.2 + (float(s.get("batt", 100.0)) / 100.0) * 3.6
-	telemetry_lbl.text = "ALT %.1fm  |  SPD %.1fm/s  |  4S %.1fV (%d%%)  |  RSSI %ddBm  |  WIND %.1fm/s  |  MODE: %s  |  %s  |  SCORE %d (x%d)" % [
-		float(s.get("alt", 0.0)), float(s.get("spd", 0.0)), volts, int(s.get("batt", 100.0)),
+	var carrying_now := str(s.get("carrying", ""))
+	var run_str: String = ("  |  RUN %.1fs" % float(s.get("run_timer", 0.0))) if not carrying_now.is_empty() else ""
+	telemetry_lbl.text = "ALT %.1fm  |  SPD %.1fm/s  |  4S %.1fV (%d%%)  |  RSSI %ddBm  |  WIND %.1fm/s  |  %s  |  %s%s  |  SCORE %d (x%d)" % [
+		float(s.get("alt", 0.0)), _speed_cur, volts, int(s.get("batt", 100.0)),
 		int(s.get("rssi", -38)), float(s.get("wind", 1.2)), str(s.get("mode", "STAB")),
-		str(s.get("weather", "GOLDEN HR")), int(s.get("score", 0)), int(s.get("streak", 1))
+		str(s.get("weather", "GOLDEN HR")), run_str, int(s.get("score", 0)), int(s.get("streak", 1))
 	]
 	intercom_title.text = "● OUTHOUSE RADIO — REQ #%d" % int(s.get("round", 1))
 	intercom_item.text = "%s  (%.2f kg)" % [str(s.get("req_name", "")), float(s.get("req_weight", 0.25))]
@@ -213,3 +240,38 @@ func refresh_upgrade_panel(upgrades: UpgradeManager, score: int, is_open: bool) 
 		upgrades.best_score, upgrades.best_streak, upgrades.total_deliveries
 	])
 	_upgrade_body.text = "\n".join(lines)
+
+func _build_stunt_popup() -> void:
+	_stunt_panel = PanelContainer.new()
+	_stunt_panel.visible = false
+	_stunt_panel.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	_stunt_panel.position = Vector2(-190, 148)
+	_stunt_panel.custom_minimum_size = Vector2(380, 0)
+	_stunt_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var vbox := VBoxContainer.new()
+	vbox.alignment = BoxContainer.ALIGNMENT_CENTER
+	_stunt_title = Label.new()
+	_stunt_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_stunt_title.add_theme_font_size_override("font_size", 20)
+	_stunt_pts = Label.new()
+	_stunt_pts.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_stunt_pts.add_theme_font_size_override("font_size", 15)
+	_stunt_pts.add_theme_color_override("font_color", Color(0.95, 0.98, 1.0))
+	vbox.add_child(_stunt_title)
+	vbox.add_child(_stunt_pts)
+	_stunt_panel.add_child(vbox)
+	add_child(_stunt_panel)
+
+func show_stunt_popup(title: String, pts_text: String, accent: Color) -> void:
+	if _stunt_panel == null:
+		return
+	var sb := _make_glass(accent, 12)
+	sb.border_width_left = 4
+	sb.border_width_right = 4
+	_stunt_panel.add_theme_stylebox_override("panel", sb)
+	_stunt_title.text = title
+	_stunt_title.add_theme_color_override("font_color", accent)
+	_stunt_pts.text = pts_text
+	_stunt_panel.modulate.a = 1.0
+	_stunt_panel.visible = true
+	_stunt_timer = 2.6

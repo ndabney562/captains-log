@@ -74,27 +74,31 @@ func _upgrade_cinematic_lighting() -> void:
 	if we != null and we.environment != null:
 		var env: Environment = we.environment
 		env.tonemap_mode = Environment.TONE_MAPPER_ACES
-		env.tonemap_exposure = 1.06
+		env.tonemap_exposure = 0.84
+		env.ambient_light_sky_contribution = 0.62
 		env.ssao_enabled = true
-		env.ssao_radius = 1.4
-		env.ssao_intensity = 1.8
+		env.ssao_radius = 1.5
+		env.ssao_intensity = 2.2
 		env.ssil_enabled = true
 		env.sdfgi_enabled = true
 		env.glow_enabled = true
-		env.glow_intensity = 0.35
-		env.glow_bloom = 0.12
+		env.glow_intensity = 0.28
+		env.glow_bloom = 0.08
 		env.volumetric_fog_enabled = true
-		env.volumetric_fog_density = 0.011
-		env.volumetric_fog_anisotropy = 0.68
-		env.volumetric_fog_albedo = Color(0.95, 0.82, 0.66)
-		env.volumetric_fog_ambient_inject = 0.35
+		env.volumetric_fog_density = 0.0042
+		env.volumetric_fog_anisotropy = 0.72
+		env.volumetric_fog_albedo = Color(0.96, 0.80, 0.60)
+		env.volumetric_fog_ambient_inject = 0.22
+		env.adjustment_enabled = true
+		env.adjustment_contrast = 1.12
+		env.adjustment_saturation = 1.15
 
 	var sun := get_node_or_null("../SunLight") as DirectionalLight3D
 	if sun != null:
-		# Low golden-hour sun raking diagonally through the pine boughs
-		sun.rotation_degrees = Vector3(-22.0, 38.0, 0.0)
-		sun.light_color = Color(1.0, 0.84, 0.62)
-		sun.light_energy = 2.4
+		# Deep golden-hour sun raking diagonally through the pine boughs
+		sun.rotation_degrees = Vector3(-18.0, 44.0, 0.0)
+		sun.light_color = Color(1.0, 0.78, 0.52)
+		sun.light_energy = 1.85
 		sun.shadow_enabled = true
 		sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
 		sun.directional_shadow_max_distance = 95.0
@@ -344,7 +348,7 @@ func _build_porch_cabin_and_shed(wood_mat: StandardMaterial3D, tin_mat: Standard
 
 	# Replace greybox supply table mesh with Poly Haven WoodenTable_03 photogrammetry table
 	var tbl_mesh := get_node_or_null("../SupplyTable/TableMesh") as Node3D
-	var tbl_inst := _spawn_gltf("res://assets/models/env/WoodenTable_03/WoodenTable_03_1k.gltf", root, Vector3(0.0, 0.02, -3.2), 0.0, 1.38)
+	var tbl_inst := _spawn_gltf("res://assets/models/env/WoodenTable_03/WoodenTable_03_1k.gltf", root, Vector3(0.0, 0.0, -3.2), 0.0, 1.48)
 	if tbl_inst != null and tbl_mesh != null:
 		tbl_mesh.visible = false
 
@@ -558,8 +562,19 @@ func _build_photogrammetry_forest() -> void:
 		var c2: Vector2 = coords[idx]
 		var gy: float = get_terrain_height(c2.x, c2.y)
 		var model_path: String = pine_path if (idx % 2 == 0) else fir_path
-		var scl: float = rng.randf_range(2.6, 5.2)
+		var scl: float = rng.randf_range(3.2, 5.8)
 		_spawn_gltf(model_path, forest, Vector3(c2.x, gy - 0.12, c2.y), rng.randf() * TAU, scl)
+
+	# Tall outer ridge conifer wall framing the horizon
+	for j in 24:
+		var a2: float = (float(j) / 24.0) * TAU + rng.randf_range(-0.06, 0.06)
+		var ox: float = cos(a2) * rng.randf_range(27.0, 44.0)
+		var oz: float = -24.0 + sin(a2) * rng.randf_range(27.0, 44.0)
+		if oz > 8.0 and absf(ox) < 12.0:
+			continue
+		var ogy: float = get_terrain_height(ox, oz)
+		var m2: String = fir_path if (j % 2 == 0) else pine_path
+		_spawn_gltf(m2, forest, Vector3(ox, ogy - 0.18, oz), rng.randf() * TAU, rng.randf_range(5.4, 8.6))
 
 func _build_beacons_and_tether() -> void:
 	# Subtle warm overhead SpotLight3D illuminating the requested supply on the table (no arcade neon tubes)

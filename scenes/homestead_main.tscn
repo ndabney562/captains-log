@@ -75,10 +75,10 @@ size = Vector3(12, 5.2, 7)
 
 [sub_resource type="BoxMesh" id="Mesh_table"]
 material = SubResource("Mat_wood")
-size = Vector3(4.6, 0.14, 1.4)
+size = Vector3(2.1, 0.14, 1.0)
 
 [sub_resource type="BoxShape3D" id="Shape_table"]
-size = Vector3(4.6, 1, 1.4)
+size = Vector3(2.1, 1.08, 1.0)
 
 [sub_resource type="CylinderMesh" id="Mesh_tp"]
 top_radius = 0.12
@@ -157,7 +157,7 @@ light_energy = 2.4
 omni_range = 14.0
 
 [node name="SupplyTable" type="StaticBody3D" parent="." unique_id=1989798646]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.05, -3.2)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.08, -3.2)
 
 [node name="TableMesh" type="MeshInstance3D" parent="SupplyTable" unique_id=552081379]
 mesh = SubResource("Mesh_table")
@@ -169,7 +169,7 @@ shape = SubResource("Shape_table")
 [node name="SupplyItems" type="Node3D" parent="." unique_id=1287615159]
 
 [node name="Item_ToiletPaper" type="RigidBody3D" parent="SupplyItems" unique_id=454357338 groups=["payload_items"]]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.6, 1.28, -3.2)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.74, 1.24, -3.2)
 script = ExtResource("5_payload")
 
 [node name="Mesh" type="MeshInstance3D" parent="SupplyItems/Item_ToiletPaper" unique_id=1835555368]
@@ -179,7 +179,7 @@ mesh = SubResource("Mesh_tp")
 shape = SubResource("Shape_item")
 
 [node name="Item_Plunger" type="RigidBody3D" parent="SupplyItems" unique_id=924320808 groups=["payload_items"]]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.8, 1.28, -3.2)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.37, 1.24, -3.2)
 script = ExtResource("5_payload")
 item_id = "plunger"
 display_name = "Heavy Plunger"
@@ -193,7 +193,7 @@ mesh = SubResource("Mesh_tp")
 shape = SubResource("Shape_item")
 
 [node name="Item_Phone" type="RigidBody3D" parent="SupplyItems" unique_id=1076687009 groups=["payload_items"]]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.28, -3.2)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.24, -3.2)
 script = ExtResource("5_payload")
 item_id = "phone"
 display_name = "Phone + Power Bank"
@@ -207,7 +207,7 @@ mesh = SubResource("Mesh_tp")
 shape = SubResource("Shape_item")
 
 [node name="Item_BugSpray" type="RigidBody3D" parent="SupplyItems" unique_id=586029566 groups=["payload_items"]]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.8, 1.28, -3.2)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.37, 1.24, -3.2)
 script = ExtResource("5_payload")
 item_id = "spray"
 display_name = "Bug Spray Can"
@@ -221,7 +221,7 @@ mesh = SubResource("Mesh_tp")
 shape = SubResource("Shape_item")
 
 [node name="Item_Coffee" type="RigidBody3D" parent="SupplyItems" unique_id=1090665420 groups=["payload_items"]]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.6, 1.28, -3.2)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.74, 1.24, -3.2)
 script = ExtResource("5_payload")
 item_id = "coffee"
 display_name = "Hot Coffee Mug"
