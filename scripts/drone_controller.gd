@@ -11,6 +11,7 @@ signal cargo_changed(item: PayloadItem)
 signal flight_mode_changed(is_acro: bool)
 signal camera_mode_changed(mode_name: String)
 signal battery_depleted()
+signal drop_target_locked()
 
 enum CameraMode { FPV, DROP_CAM, CHASE }
 
@@ -84,6 +85,9 @@ var _rear_leds: Array[StandardMaterial3D] = []
 var _prop_wash: GPUParticles3D
 var _drop_ring: MeshInstance3D
 var _drop_ring_mat: StandardMaterial3D
+var _arc_beads: Array[MeshInstance3D] = []
+var _was_on_target: bool = false
+var _lock_ping_cd: float = 0.0
 
 var _mouse_grace: float = 0.35
 var _scroll_alt_impulse: float = 0.0
@@ -310,6 +314,18 @@ func _build_ballistic_drop_ring() -> void:
 	_drop_ring.material_override = _drop_ring_mat
 	add_child(_drop_ring)
 
+	var bead_mesh := SphereMesh.new()
+	bead_mesh.radius = 0.055
+	bead_mesh.height = 0.11
+	for _b: int in 8:
+		var bead := MeshInstance3D.new()
+		bead.top_level = true
+		bead.visible = false
+		bead.mesh = bead_mesh
+		bead.material_override = _drop_ring_mat
+		add_child(bead)
+		_arc_beads.append(bead)
+
 func _apply_angular_locks() -> void:
 	axis_lock_angular_x = not is_acro
 	axis_lock_angular_y = not is_acro
@@ -530,17 +546,24 @@ func _step_carried_payload(delta: float) -> void:
 func _update_ballistic_drop_ring() -> void:
 	if _drop_ring == null:
 		return
+	if _lock_ping_cd > 0.0:
+		_lock_ping_cd -= get_physics_process_delta_time()
 	if carried_item == null:
 		_drop_ring.visible = false
+		_was_on_target = false
+		for bead: MeshInstance3D in _arc_beads:
+			bead.visible = false
 		return
 	# Predict where payload lands if released right now (0.5 * g * t^2)
 	var p: Vector3 = carried_item.global_position
 	var v: Vector3 = linear_velocity
 	var land_pos: Vector3 = p
-	for step in 24:
+	var land_t: float = 0.08
+	for step: int in 24:
 		var t: float = float(step + 1) * 0.08
-		var test_p := p + v * t + Vector3(0.0, -4.905 * t * t, 0.0)
+		var test_p: Vector3 = p + v * t + Vector3(0.0, -4.905 * t * t, 0.0)
 		var gy: float = HomesteadWorldBuilder.get_terrain_height(test_p.x, test_p.z)
+		land_t = t
 		if test_p.y <= gy + 0.05:
 			land_pos = Vector3(test_p.x, gy + 0.06, test_p.z)
 			break
@@ -550,11 +573,26 @@ func _update_ballistic_drop_ring() -> void:
 	_drop_ring.global_position = land_pos
 	var dist_oh: float = Vector2(land_pos.x, land_pos.z + 38.4).length()
 	var on_target: bool = dist_oh < 2.2
+	if on_target and not _was_on_target and _lock_ping_cd <= 0.0:
+		_lock_ping_cd = 1.25
+		drop_target_locked.emit()
+	_was_on_target = on_target
+
 	var col: Color = Color(1.0, 0.84, 0.22, 0.92) if on_target else Color(0.32, 0.95, 0.72, 0.65)
 	_drop_ring_mat.albedo_color = col
 	_drop_ring_mat.emission = col
 	var s: float = (1.15 + sin(_time * 12.0) * 0.1) if on_target else 1.0
 	_drop_ring.scale = Vector3(s, s, s)
+
+	# Render 8-bead ballistic throw arc from payload to landing ring
+	for bi: int in _arc_beads.size():
+		var frac: float = float(bi + 1) / float(_arc_beads.size() + 1)
+		var bt: float = land_t * frac
+		var bp: Vector3 = p + v * bt + Vector3(0.0, -4.905 * bt * bt, 0.0)
+		_arc_beads[bi].visible = true
+		_arc_beads[bi].global_position = bp
+		var bs: float = lerpf(0.7, 1.15, frac)
+		_arc_beads[bi].scale = Vector3(bs, bs, bs)
 
 func hook_item(item: PayloadItem) -> void:
 	if carried_item != null:

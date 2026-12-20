@@ -15,6 +15,8 @@ class_name HomesteadWorldBuilder
 
 var _laundry_pivots: Array[Node3D] = []
 var _windmill_hub: Node3D
+var _windsock_pivot: Node3D
+var _windsock_segs: Array[Node3D] = []
 var _pickup_spot: SpotLight3D
 var _tether_mesh: ImmediateMesh
 var _rain_particles: GPUParticles3D
@@ -64,6 +66,7 @@ func _ready() -> void:
 	_build_clothesline(wood_mat)
 	_build_split_rail_fence(wood_mat)
 	_build_windmill_and_crates(wood_mat, tin_mat)
+	_build_homestead_windsock(wood_mat)
 	_build_photogrammetry_env()
 	_build_photogrammetry_forest()
 	_build_beacons_and_tether()
@@ -707,6 +710,51 @@ func _build_windmill_and_crates(wood_mat: StandardMaterial3D, tin_mat: StandardM
 		rb.add_child(col)
 		crate_root.add_child(rb)
 
+func _build_homestead_windsock(wood_mat: StandardMaterial3D) -> void:
+	var ws := Node3D.new()
+	ws.name = "HomesteadWindsock"
+	var wx: float = 5.4
+	var wz: float = -6.2
+	var wy: float = get_terrain_height(wx, wz)
+	ws.position = Vector3(wx, wy, wz)
+	add_child(ws)
+
+	var pole := MeshInstance3D.new()
+	var pm := CylinderMesh.new()
+	pm.top_radius = 0.045; pm.bottom_radius = 0.065; pm.height = 4.2
+	pole.mesh = pm; pole.material_override = wood_mat
+	pole.position = Vector3(0.0, 2.05, 0.0)
+	ws.add_child(pole)
+
+	_windsock_pivot = Node3D.new()
+	_windsock_pivot.position = Vector3(0.0, 4.05, 0.0)
+	ws.add_child(_windsock_pivot)
+
+	var orange_mat := StandardMaterial3D.new()
+	orange_mat.albedo_color = Color(0.92, 0.34, 0.12)
+	orange_mat.roughness = 0.86
+	var cream_mat := StandardMaterial3D.new()
+	cream_mat.albedo_color = Color(0.93, 0.90, 0.84)
+	cream_mat.roughness = 0.88
+
+	var parent_seg: Node3D = _windsock_pivot
+	for seg_i: int in 5:
+		var seg_p := Node3D.new()
+		seg_p.position = Vector3(0.0, 0.0, 0.34 if seg_i > 0 else 0.14)
+		var mi := MeshInstance3D.new()
+		var cm := CylinderMesh.new()
+		cm.top_radius = 0.24 - float(seg_i) * 0.032
+		cm.bottom_radius = 0.21 - float(seg_i) * 0.032
+		cm.height = 0.36
+		mi.mesh = cm
+		mi.material_override = orange_mat if (seg_i % 2 == 0) else cream_mat
+		mi.rotation.x = PI * 0.5
+		mi.position = Vector3(0.0, 0.0, 0.18)
+		seg_p.add_child(mi)
+		parent_seg.add_child(seg_p)
+		_windsock_segs.append(seg_p)
+		parent_seg = seg_p
+
 func _build_beacons_and_tether() -> void:
 	# Subtle warm overhead SpotLight3D illuminating the requested supply on the table (no arcade neon tubes)
 	_pickup_spot = SpotLight3D.new()
@@ -761,6 +809,16 @@ func _process(delta: float) -> void:
 		_laundry_pivots[i].rotation.x = 0.14 + sin(_time * (2.6 + wind_mag * 0.5) + float(i) * 1.1) * (0.14 + wind_mag * 0.06)
 	if _windmill_hub != null:
 		_windmill_hub.rotation.z += delta * (1.1 + wind_mag * 1.15)
+	if _windsock_pivot != null and _drone != null:
+		var wv: Vector3 = _drone.wind_vector
+		if wv.length() > 0.05:
+			var target_yaw: float = atan2(wv.x, wv.z)
+			_windsock_pivot.rotation.y = lerp_angle(_windsock_pivot.rotation.y, target_yaw, delta * 3.5)
+		var droop_base: float = clampf(0.42 - wind_mag * 0.10, 0.04, 0.42)
+		for si: int in _windsock_segs.size():
+			var wave: float = sin(_time * (5.2 + wind_mag * 1.6) - float(si) * 0.95) * (0.04 + wind_mag * 0.022)
+			_windsock_segs[si].rotation.x = -(droop_base * (0.28 if si > 0 else 1.0)) + wave * 0.45
+			_windsock_segs[si].rotation.y = wave
 
 	if _mission != null:
 		if _pickup_spot != null:

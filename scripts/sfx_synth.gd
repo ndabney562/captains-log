@@ -26,6 +26,9 @@ func play_delivery(is_bullseye: bool) -> void:
 func play_alert() -> void:
 	_play_tones([220.0, 165.0], 0.11, 0.28)
 
+func play_target_lock() -> void:
+	_play_tones([1046.5, 1396.9], 0.032, 0.14)
+
 func play_radio_squelch() -> void:
 	if _player == null:
 		return

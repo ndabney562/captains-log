@@ -117,6 +117,8 @@ func _ready() -> void:
 
 	outhouse.payload_delivered.connect(_on_payload_delivered)
 	drone.battery_depleted.connect(_on_battery_depleted)
+	drone.drop_target_locked.connect(func() -> void:
+		if sfx != null: sfx.play_target_lock())
 	hud_updated.connect(hud.update_telemetry)
 	toast_requested.connect(hud.show_toast)
 	stunt_triggered.connect(hud.show_stunt_popup)
