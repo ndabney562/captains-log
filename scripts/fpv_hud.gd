@@ -204,10 +204,10 @@ func refresh_upgrade_panel(upgrades: UpgradeManager, score: int, is_open: bool) 
 		"Press [1]–[4] to install · [U] to close",
 		""
 	]
-	for item in UpgradeManager.CATALOG:
-		var installed := upgrades.has_upgrade(item["id"])
-		var tag := "[INSTALLED]" if installed else ("[%s] %d pts" % [item["key"], int(item["cost"])])
-		lines.append("%s  %s\n    %s" % [tag, item["name"], item["desc"]])
+	for item: Dictionary in UpgradeManager.CATALOG:
+		var installed: bool = upgrades.has_upgrade(str(item["id"]))
+		var tag: String = "[INSTALLED]" if installed else ("[%s] %d pts" % [str(item["key"]), int(item["cost"])])
+		lines.append("%s  %s\n    %s" % [tag, str(item["name"]), str(item["desc"])])
 	lines.append("")
 	lines.append("CAREER BEST: %d pts  |  BEST STREAK: x%d  |  DELIVERIES: %d" % [
 		upgrades.best_score, upgrades.best_streak, upgrades.total_deliveries

@@ -115,7 +115,7 @@ func _build_porch_and_cabin_details(wood_mat: StandardMaterial3D, tin_mat: Stand
 	win_mat.emission_enabled = true
 	win_mat.emission = Color(1.0, 0.68, 0.28)
 	win_mat.emission_energy_multiplier = 2.4
-	for wx in [-3.4, 3.4]:
+	for wx: float in [-3.4, 3.4]:
 		var win := MeshInstance3D.new()
 		var wm := BoxMesh.new()
 		wm.size = Vector3(1.85, 1.55, 0.12)
@@ -158,7 +158,7 @@ func _build_clothesline(wood_mat: StandardMaterial3D) -> void:
 	cl.name = "Clothesline"
 	add_child(cl)
 
-	for cx in [-8.0, 8.0]:
+	for cx: float in [-8.0, 8.0]:
 		var post := MeshInstance3D.new()
 		var cm := CylinderMesh.new()
 		cm.top_radius = 0.09
@@ -213,18 +213,19 @@ func _build_split_rail_fence(wood_mat: StandardMaterial3D) -> void:
 	var froot := Node3D.new()
 	froot.name = "SplitRailFence"
 	add_child(froot)
-	for seg in [Vector2(-16.0, -3.5), Vector2(3.5, 16.0)]:
-		var len := seg.y - seg.x
-		var cx := (seg.x + seg.y) * 0.5
-		for ry in [0.55, 1.05]:
+	var segments: Array[Vector2] = [Vector2(-16.0, -3.5), Vector2(3.5, 16.0)]
+	for seg: Vector2 in segments:
+		var seg_len: float = seg.y - seg.x
+		var cx: float = (seg.x + seg.y) * 0.5
+		for ry: float in [0.55, 1.05]:
 			var rail := MeshInstance3D.new()
 			var bm := BoxMesh.new()
-			bm.size = Vector3(len, 0.1, 0.09)
+			bm.size = Vector3(seg_len, 0.1, 0.09)
 			rail.mesh = bm
 			rail.material_override = wood_mat
 			rail.position = Vector3(cx, ry, -29.0)
 			froot.add_child(rail)
-		var px := seg.x
+		var px: float = seg.x
 		while px <= seg.y + 0.01:
 			var post := MeshInstance3D.new()
 			var pm := BoxMesh.new()
@@ -245,7 +246,7 @@ func _build_forest_and_rocks() -> void:
 	bark.roughness = 0.95
 
 	var foliage_mats: Array[StandardMaterial3D] = []
-	for col in [Color(0.11, 0.22, 0.11), Color(0.14, 0.27, 0.13), Color(0.18, 0.31, 0.15)]:
+	for col: Color in [Color(0.11, 0.22, 0.11), Color(0.14, 0.27, 0.13), Color(0.18, 0.31, 0.15)]:
 		var fm := StandardMaterial3D.new()
 		fm.albedo_color = col
 		fm.roughness = 0.88
