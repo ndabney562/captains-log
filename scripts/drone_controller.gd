@@ -23,6 +23,7 @@ enum CameraMode { FPV, DROP_CAM, CHASE }
 @export var climb_speed: float = 7.2
 @export var yaw_rate_rad: float = 2.5
 @export var mouse_sensitivity: float = 0.0025
+@export var base_fov: float = 88.0
 
 @export_group("Acro FPV Rates")
 @export var acro_pitch_rate: float = 3.2
@@ -403,7 +404,7 @@ func _physics_process(delta: float) -> void:
 
 	# Dynamic FPV & Chase FOV punch + subtle boost micro-shake
 	var spd: float = linear_velocity.length()
-	var target_fov: float = 88.0 + minf(14.0, spd * 0.85) + (9.0 if boosting else 0.0)
+	var target_fov: float = base_fov + minf(14.0, spd * 0.85) + (9.0 if boosting else 0.0)
 	fpv_cam.fov = lerpf(fpv_cam.fov, target_fov, delta * 6.5)
 	chase_cam.fov = lerpf(chase_cam.fov, 74.0 + minf(12.0, spd * 0.65) + (7.0 if boosting else 0.0), delta * 6.0)
 

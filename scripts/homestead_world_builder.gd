@@ -312,6 +312,49 @@ func _build_porch_cabin_and_shed(wood_mat: StandardMaterial3D, tin_mat: Standard
 	roof.position = Vector3(0.0, 6.6, 7.2)
 	root.add_child(roof)
 
+	# Rustic stone cabin chimney + rising hearth smoke wisps
+	var chimney := MeshInstance3D.new()
+	var chm := BoxMesh.new(); chm.size = Vector3(0.85, 2.2, 0.85)
+	chimney.mesh = chm; chimney.material_override = dark_trim
+	chimney.position = Vector3(3.4, 7.4, 6.8)
+	root.add_child(chimney)
+
+	var smoke := GPUParticles3D.new()
+	smoke.name = "ChimneySmoke"
+	smoke.amount = 28
+	smoke.lifetime = 3.8
+	smoke.position = Vector3(3.4, 8.65, 6.8)
+	var spm := ParticleProcessMaterial.new()
+	spm.direction = Vector3(0.25, 1.0, -0.15)
+	spm.spread = 18.0
+	spm.initial_velocity_min = 0.7
+	spm.initial_velocity_max = 1.4
+	spm.gravity = Vector3(0.15, 0.25, 0.0)
+	spm.scale_min = 0.6
+	spm.scale_max = 2.2
+	smoke.process_material = spm
+	var puff := SphereMesh.new(); puff.radius = 0.24; puff.height = 0.48
+	var smat := StandardMaterial3D.new()
+	smat.albedo_color = Color(0.82, 0.84, 0.86, 0.22)
+	smat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	smat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	puff.material = smat
+	smoke.draw_pass_1 = puff
+	root.add_child(smoke)
+
+	# Warm interior lantern glow behind outhouse crescent vent (diegetic 2x bullseye cue)
+	var vent_glow := MeshInstance3D.new()
+	var vgm := QuadMesh.new(); vgm.size = Vector2(0.46, 0.46)
+	vent_glow.mesh = vgm
+	var vgmat := StandardMaterial3D.new()
+	vgmat.albedo_color = Color(1.0, 0.76, 0.36)
+	vgmat.emission_enabled = true
+	vgmat.emission = Color(1.0, 0.68, 0.24)
+	vgmat.emission_energy_multiplier = 3.0
+	vent_glow.material_override = vgmat
+	vent_glow.position = Vector3(0.0, 2.08, -38.94)
+	root.add_child(vent_glow)
+
 	# Framed 4-pane warm glowing cabin windows
 	var win_mat := StandardMaterial3D.new()
 	win_mat.albedo_color = Color(1.0, 0.84, 0.52)

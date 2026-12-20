@@ -32,8 +32,22 @@ var _stunt_pts: Label
 var _stunt_timer: float = 0.0
 var _speed_cur: float = 0.0
 var _is_boosting: bool = false
+var _menu_overlay: ColorRect
+var _menu_title: Label
+var _menu_sub: Label
+var _menu_stats: Label
+var _start_btn: Button
+var _sens_slider: HSlider
+var _sens_val: Label
+var _fov_slider: HSlider
+var _fov_val: Label
+var _vol_slider: HSlider
+var _vol_val: Label
+var _is_title_mode: bool = true
+var _menu_open: bool = false
 
 func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
 	_apply_studio_theme()
 	_osd_canvas = Control.new()
 	_osd_canvas.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -42,6 +56,8 @@ func _ready() -> void:
 	add_child(_osd_canvas)
 	_build_upgrade_panel()
 	_build_stunt_popup()
+	_build_menu_overlay()
+	call_deferred("_show_title_screen")
 
 func _make_glass(border_col: Color, radius: int = 8) -> StyleBoxFlat:
 	var sb := StyleBoxFlat.new()
@@ -262,6 +278,187 @@ func _build_stunt_popup() -> void:
 	vbox.add_child(_stunt_pts)
 	_stunt_panel.add_child(vbox)
 	add_child(_stunt_panel)
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo:
+		if _menu_open and _is_title_mode and (event.keycode == KEY_SPACE or event.keycode == KEY_ENTER):
+			_resume_game()
+			get_viewport().set_input_as_handled()
+		elif event.keycode == KEY_ESCAPE:
+			if _menu_open:
+				_resume_game()
+			else:
+				_open_pause_menu()
+			get_viewport().set_input_as_handled()
+
+func _build_menu_overlay() -> void:
+	_menu_overlay = ColorRect.new()
+	_menu_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_menu_overlay.color = Color(0.02, 0.04, 0.06, 0.56)
+	_menu_overlay.visible = false
+	add_child(_menu_overlay)
+
+	var center := CenterContainer.new()
+	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_menu_overlay.add_child(center)
+
+	var card := PanelContainer.new()
+	card.custom_minimum_size = Vector2(520, 0)
+	var cstyle := _make_glass(Color(1.0, 0.72, 0.28, 0.65), 14)
+	cstyle.content_margin_left = 28; cstyle.content_margin_right = 28
+	cstyle.content_margin_top = 24; cstyle.content_margin_bottom = 24
+	card.add_theme_stylebox_override("panel", cstyle)
+	center.add_child(card)
+
+	var vb := VBoxContainer.new()
+	vb.add_theme_constant_override("separation", 12)
+	card.add_child(vb)
+
+	_menu_title = Label.new()
+	_menu_title.text = "OUTHOUSE AIRLIFT"
+	_menu_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_menu_title.add_theme_font_size_override("font_size", 32)
+	_menu_title.add_theme_color_override("font_color", Color(1.0, 0.84, 0.36))
+	vb.add_child(_menu_title)
+
+	_menu_sub = Label.new()
+	_menu_sub.text = "Tactical Homestead FPV Supply Simulator · Godot 4.8 Forward+"
+	_menu_sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_menu_sub.add_theme_font_size_override("font_size", 13)
+	_menu_sub.add_theme_color_override("font_color", Color(0.76, 0.88, 0.96))
+	vb.add_child(_menu_sub)
+
+	_menu_stats = Label.new()
+	_menu_stats.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_menu_stats.add_theme_font_size_override("font_size", 13)
+	_menu_stats.add_theme_color_override("font_color", Color(0.45, 1.0, 0.74))
+	vb.add_child(_menu_stats)
+
+	var keys_lbl := Label.new()
+	keys_lbl.text = "WASD Fly · Mouse/Q/E Turn · Space/C Alt · Shift Boost · F/Click Drop\nV Chase Cam · M Acro Mode · U Upgrades · T Weather · R Reset · Esc Pause"
+	keys_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	keys_lbl.add_theme_font_size_override("font_size", 12)
+	keys_lbl.add_theme_color_override("font_color", Color(0.84, 0.90, 0.95))
+	vb.add_child(keys_lbl)
+
+	# Sliders: Mouse Sensitivity, Base FOV, Master Volume
+	_sens_val = Label.new(); _sens_slider = _add_slider_row(vb, "Mouse Sensitivity", 0.3, 2.5, 0.05, 1.0, _sens_val)
+	_sens_slider.value_changed.connect(_on_settings_changed)
+
+	_fov_val = Label.new(); _fov_slider = _add_slider_row(vb, "FPV Field of View", 75.0, 115.0, 1.0, 88.0, _fov_val)
+	_fov_slider.value_changed.connect(_on_settings_changed)
+
+	_vol_val = Label.new(); _vol_slider = _add_slider_row(vb, "Master Volume", 0.0, 1.0, 0.05, 0.85, _vol_val)
+	_vol_slider.value_changed.connect(_on_settings_changed)
+
+	_start_btn = Button.new()
+	_start_btn.text = "LAUNCH FLIGHT  [SPACE]"
+	_start_btn.custom_minimum_size = Vector2(0, 44)
+	_start_btn.add_theme_font_size_override("font_size", 16)
+	_start_btn.pressed.connect(_resume_game)
+	vb.add_child(_start_btn)
+
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 10)
+	vb.add_child(row)
+
+	var btn_reset := Button.new(); btn_reset.text = "Reset Pad (R)"; btn_reset.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	btn_reset.pressed.connect(func() -> void:
+		var dr := get_node_or_null("../Drone") as DroneController
+		if dr != null: dr.reset_to_pad()
+		_resume_game()
+	)
+	row.add_child(btn_reset)
+
+	var btn_weather := Button.new(); btn_weather.text = "Cycle Weather (T)"; btn_weather.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	btn_weather.pressed.connect(func() -> void:
+		var md := get_node_or_null("../MissionDirector") as MissionDirector
+		if md != null: md._apply_weather((md.weather_idx + 1) % 3)
+	)
+	row.add_child(btn_weather)
+
+	var btn_quit := Button.new(); btn_quit.text = "Quit"; btn_quit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	btn_quit.pressed.connect(func() -> void: get_tree().quit())
+	row.add_child(btn_quit)
+
+func _add_slider_row(parent: VBoxContainer, label_text: String, min_v: float, max_v: float, step_v: float, init_v: float, val_lbl: Label) -> HSlider:
+	var hb := HBoxContainer.new()
+	var lbl := Label.new()
+	lbl.text = label_text
+	lbl.custom_minimum_size = Vector2(150, 0)
+	lbl.add_theme_font_size_override("font_size", 13)
+	hb.add_child(lbl)
+	var sl := HSlider.new()
+	sl.min_value = min_v; sl.max_value = max_v; sl.step = step_v; sl.value = init_v
+	sl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	hb.add_child(sl)
+	val_lbl.custom_minimum_size = Vector2(54, 0)
+	val_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	val_lbl.add_theme_font_size_override("font_size", 13)
+	hb.add_child(val_lbl)
+	parent.add_child(hb)
+	return sl
+
+func _sync_menu_from_save() -> void:
+	var md := get_node_or_null("../MissionDirector") as MissionDirector
+	if md != null and md.upgrades != null:
+		var u: UpgradeManager = md.upgrades
+		var rec: String = ("%.1fs" % u.fastest_run_sec) if u.fastest_run_sec < 900.0 else "--"
+		_menu_stats.text = "CAREER BEST: %d pts  |  BEST STREAK: x%d  |  FASTEST RUN: %s" % [u.best_score, u.best_streak, rec]
+		_sens_slider.set_value_no_signal(u.mouse_sens_mult)
+		_fov_slider.set_value_no_signal(u.base_fov)
+		_vol_slider.set_value_no_signal(u.master_vol)
+	_apply_settings_live()
+
+func _on_settings_changed(_v: float) -> void:
+	_apply_settings_live()
+	var md := get_node_or_null("../MissionDirector") as MissionDirector
+	if md != null and md.upgrades != null:
+		md.upgrades.mouse_sens_mult = _sens_slider.value
+		md.upgrades.base_fov = _fov_slider.value
+		md.upgrades.master_vol = _vol_slider.value
+		md.upgrades.save_stats()
+
+func _apply_settings_live() -> void:
+	_sens_val.text = "%.2fx" % _sens_slider.value
+	_fov_val.text = "%d°" % int(_fov_slider.value)
+	_vol_val.text = "%d%%" % int(round(_vol_slider.value * 100.0))
+	var dr := get_node_or_null("../Drone") as DroneController
+	if dr != null:
+		dr.mouse_sensitivity = 0.0025 * _sens_slider.value
+		dr.base_fov = _fov_slider.value
+	var db: float = linear_to_db(maxf(0.001, _vol_slider.value))
+	AudioServer.set_bus_volume_db(0, -80.0 if _vol_slider.value <= 0.01 else db)
+
+func _show_title_screen() -> void:
+	_is_title_mode = true
+	_menu_open = true
+	_menu_title.text = "OUTHOUSE AIRLIFT"
+	_start_btn.text = "LAUNCH FLIGHT  [SPACE]"
+	_sync_menu_from_save()
+	_menu_overlay.visible = true
+	get_tree().paused = true
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+
+func _open_pause_menu() -> void:
+	_is_title_mode = false
+	_menu_open = true
+	_menu_title.text = "FLIGHT PAUSED"
+	_start_btn.text = "RESUME FLIGHT  [ESC]"
+	_sync_menu_from_save()
+	_menu_overlay.visible = true
+	get_tree().paused = true
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+
+func _resume_game() -> void:
+	_is_title_mode = false
+	_menu_open = false
+	_menu_overlay.visible = false
+	get_tree().paused = false
+	var dr := get_node_or_null("../Drone") as DroneController
+	if dr != null:
+		dr._mouse_grace = 0.25
+	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 func show_stunt_popup(title: String, pts_text: String, accent: Color) -> void:
 	if _stunt_panel == null:

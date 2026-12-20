@@ -54,6 +54,9 @@ var best_score: int = 0
 var best_streak: int = 1
 var total_deliveries: int = 0
 var fastest_run_sec: float = 999.0
+var mouse_sens_mult: float = 1.0
+var base_fov: float = 88.0
+var master_vol: float = 0.85
 
 func _ready() -> void:
 	load_stats()
@@ -93,6 +96,9 @@ func save_stats() -> void:
 	cfg.set_value("stats", "best_streak", best_streak)
 	cfg.set_value("stats", "total_deliveries", total_deliveries)
 	cfg.set_value("stats", "fastest_run_sec", fastest_run_sec)
+	cfg.set_value("settings", "mouse_sens_mult", mouse_sens_mult)
+	cfg.set_value("settings", "base_fov", base_fov)
+	cfg.set_value("settings", "master_vol", master_vol)
 	for k in unlocked.keys():
 		cfg.set_value("upgrades", k, unlocked[k])
 	cfg.save(SAVE_PATH)
@@ -105,5 +111,8 @@ func load_stats() -> void:
 	best_streak = int(cfg.get_value("stats", "best_streak", 1))
 	total_deliveries = int(cfg.get_value("stats", "total_deliveries", 0))
 	fastest_run_sec = float(cfg.get_value("stats", "fastest_run_sec", 999.0))
+	mouse_sens_mult = float(cfg.get_value("settings", "mouse_sens_mult", 1.0))
+	base_fov = float(cfg.get_value("settings", "base_fov", 88.0))
+	master_vol = float(cfg.get_value("settings", "master_vol", 0.85))
 	for k in unlocked.keys():
 		unlocked[k] = bool(cfg.get_value("upgrades", k, false))
