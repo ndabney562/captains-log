@@ -86,6 +86,8 @@ var _drop_ring: MeshInstance3D
 var _drop_ring_mat: StandardMaterial3D
 
 var _mouse_grace: float = 0.35
+var _scroll_alt_impulse: float = 0.0
+var agl_height: float = 2.0
 
 func _ready() -> void:
 	mass = dry_mass_kg
@@ -317,13 +319,16 @@ func _set_mouse_capture(captured: bool) -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if captured else Input.MOUSE_MODE_VISIBLE
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE:
-		_set_mouse_capture(not _mouse_captured)
-		return
-
-	if event is InputEventMouseButton and event.pressed and not _mouse_captured:
-		_set_mouse_capture(true)
-		return
+	if event is InputEventMouseButton and event.pressed:
+		if event.button_index == MOUSE_BUTTON_WHEEL_UP:
+			_scroll_alt_impulse = clampf(_scroll_alt_impulse + 0.85, -1.0, 1.0)
+			return
+		elif event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+			_scroll_alt_impulse = clampf(_scroll_alt_impulse - 0.85, -1.0, 1.0)
+			return
+		if not _mouse_captured and not get_tree().paused:
+			_set_mouse_capture(true)
+			return
 
 	if event is InputEventMouseMotion and _mouse_grace <= 0.0 and _mouse_captured:
 		yaw_rad -= event.relative.x * mouse_sensitivity
@@ -367,6 +372,10 @@ func _physics_process(delta: float) -> void:
 	var str_in: float = Input.get_axis("move_left", "move_right")
 	var yaw_in: float = Input.get_axis("yaw_right", "yaw_left")
 	var thr_in: float = Input.get_axis("throttle_down", "throttle_up")
+	if Input.is_key_pressed(KEY_CTRL) or Input.is_key_pressed(KEY_Z) or Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT):
+		thr_in = -1.0
+	thr_in = clampf(thr_in + _scroll_alt_impulse, -1.0, 1.0)
+	_scroll_alt_impulse = move_toward(_scroll_alt_impulse, 0.0, delta * 3.8)
 	var boosting: bool = Input.is_action_pressed("turbo_boost") and (absf(fwd_in) > 0.1 or absf(str_in) > 0.1)
 
 	var load_kg: float = carried_item.item_mass_kg if carried_item != null else 0.0
@@ -377,11 +386,12 @@ func _physics_process(delta: float) -> void:
 	else:
 		_step_acro(delta, fwd_in, str_in, yaw_in, thr_in, boosting)
 
-	# Ground effect cushion + prop-wash dust plume
+	# Ground effect cushion (yields cleanly when player actively descends) + prop-wash dust plume
 	var ground_y: float = HomesteadWorldBuilder.get_terrain_height(global_position.x, global_position.z)
 	var agl: float = maxf(0.0, global_position.y - ground_y)
-	if agl < 1.1:
-		apply_central_force(Vector3.UP * ((1.1 - agl) * 3.8 * mass))
+	agl_height = agl
+	if agl < 0.75 and thr_in >= -0.05:
+		apply_central_force(Vector3.UP * ((0.75 - agl) * 2.4 * mass))
 	if _prop_wash != null:
 		_prop_wash.emitting = (agl < 2.6)
 		_prop_wash.global_position = Vector3(global_position.x, ground_y + 0.08, global_position.z)
@@ -439,7 +449,11 @@ func _step_stabilized(delta: float, fwd_in: float, str_in: float, yaw_in: float,
 	var lipo_spd: float = 1.15 if upgrade_lipo_6s else 1.0
 	var speed_cap: float = (max_horiz_speed * lipo_spd * (boost_multiplier if boosting else 1.0)) / sqrt(mass / dry_mass_kg)
 	var desired_vel := fwd_dir * (fwd_in * speed_cap) + right_dir * (str_in * speed_cap * 0.88)
-	desired_vel.y = thr_in * climb_speed * lipo_spd
+	# Direct vertical thrust + subtle look-to-dive/climb glide when flying forward
+	var look_glide: float = 0.0
+	if absf(thr_in) < 0.05 and fwd_in > 0.15 and absf(_gimbal_pitch) > 0.22:
+		look_glide = sin(_gimbal_pitch) * fwd_in * 4.8
+	desired_vel.y = thr_in * climb_speed * lipo_spd + look_glide
 
 	var vel_err := desired_vel - linear_velocity
 	var force := Vector3(vel_err.x * 5.8, vel_err.y * 7.0 + 9.81, vel_err.z * 5.8) * mass

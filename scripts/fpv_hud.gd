@@ -31,6 +31,7 @@ var _stunt_title: Label
 var _stunt_pts: Label
 var _stunt_timer: float = 0.0
 var _speed_cur: float = 0.0
+var _alt_cur: float = 2.0
 var _is_boosting: bool = false
 var _menu_overlay: ColorRect
 var _menu_title: Label
@@ -168,6 +169,15 @@ func _draw_osd_overlay() -> void:
 	_osd_canvas.draw_line(center + Vector2(-14, 0), center + Vector2(-5, 0), Color(1, 1, 1, 0.85), 1.8)
 	_osd_canvas.draw_line(center + Vector2(5, 0), center + Vector2(14, 0), Color(1, 1, 1, 0.85), 1.8)
 
+	# Vertical AGL Altitude Tape to left of boresight
+	var alt_x: float = center.x - 113.0
+	var alt_h: float = 92.0
+	var alt_t: float = clampf(_alt_cur / 14.0, 0.0, 1.0)
+	_osd_canvas.draw_rect(Rect2(alt_x, center.y - alt_h * 0.5, 5.0, alt_h), Color(0.05, 0.08, 0.12, 0.55), true)
+	var alt_col: Color = Color(1.0, 0.72, 0.28, 0.92) if _alt_cur < 1.2 else Color(0.62, 0.92, 1.0, 0.85)
+	var ah: float = alt_h * alt_t
+	_osd_canvas.draw_rect(Rect2(alt_x, center.y + alt_h * 0.5 - ah, 5.0, ah), alt_col, true)
+
 	# Vertical Speed / Boost Bar to right of boresight
 	var bar_x: float = center.x + 108.0
 	var bar_h: float = 92.0
@@ -193,6 +203,7 @@ func update_telemetry(s: Dictionary) -> void:
 	_pitch = float(s.get("pitch", 0.0))
 	_roll = float(s.get("roll", 0.0))
 	_speed_cur = float(s.get("spd", 0.0))
+	_alt_cur = float(s.get("alt", 0.0))
 	_is_boosting = bool(s.get("boosting", false))
 	var volts := 13.2 + (float(s.get("batt", 100.0)) / 100.0) * 3.6
 	var carrying_now := str(s.get("carrying", ""))
@@ -211,7 +222,7 @@ func update_telemetry(s: Dictionary) -> void:
 	if carrying.is_empty():
 		objective_lbl.text = "1. SWOOP OVER THE GLOWING %s ON THE TABLE TO AUTO-HOOK" % str(s.get("req_name", "")).to_upper()
 		objective_lbl.add_theme_color_override("font_color", Color(0.42, 1.0, 0.74))
-		cargo_lbl.text = "MAG-WINCH: READY  |  WASD Fly · Mouse/Q/E Turn · Space/C Alt · Shift Boost · F/Click Drop · U Upgrades · R Reset · M Acro · V Cam · T Weather"
+		cargo_lbl.text = "MAG-WINCH: READY  |  WASD Fly · Mouse/Q/E Turn · Space Up · C/Ctrl/Z/RClick Down · Shift Boost · F/Click Drop · U Upgrades · R Reset · M Acro · V Cam · T Weather"
 	else:
 		objective_lbl.text = "2. DELIVER %s TO THE OUTHOUSE — PRESS [F] OR CLICK TO DROP (CRESCENT VENT = 2x!)" % carrying.to_upper()
 		objective_lbl.add_theme_color_override("font_color", Color(1.0, 0.84, 0.34))
@@ -335,7 +346,7 @@ func _build_menu_overlay() -> void:
 	vb.add_child(_menu_stats)
 
 	var keys_lbl := Label.new()
-	keys_lbl.text = "WASD Fly · Mouse/Q/E Turn · Space/C Alt · Shift Boost · F/Click Drop\nV Chase Cam · M Acro Mode · U Upgrades · T Weather · R Reset · Esc Pause"
+	keys_lbl.text = "WASD Fly · Mouse/Q/E Turn · Space Up · C/Ctrl/Z/RClick Down · Shift Boost · F/Click Drop\nV Chase Cam · M Acro Mode · U Upgrades · T Weather · R Reset · Esc Pause"
 	keys_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	keys_lbl.add_theme_font_size_override("font_size", 12)
 	keys_lbl.add_theme_color_override("font_color", Color(0.84, 0.90, 0.95))

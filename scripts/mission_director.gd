@@ -215,7 +215,7 @@ func _physics_process(delta: float) -> void:
 	# Emit HUD snapshot
 	var weather_names := ["GOLDEN HR", "RAINSTORM", "NIGHT RUN"]
 	hud_updated.emit({
-		"alt": maxf(0.0, drone.global_position.y),
+		"alt": drone.agl_height,
 		"spd": drone.linear_velocity.length(),
 		"batt": drone.battery_pct,
 		"rssi": drone.rssi_dbm,
@@ -234,7 +234,7 @@ func _physics_process(delta: float) -> void:
 		"pitch": drone.pitch_rad,
 		"roll": drone.roll_rad,
 		"run_timer": _run_timer,
-		"boosting": Input.is_action_pressed("boost")
+		"boosting": Input.is_action_pressed("turbo_boost")
 	})
 
 func _pick_next_request() -> void:
