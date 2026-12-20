@@ -56,6 +56,8 @@ var panic_pct: float = 8.0
 var weather_idx: int = 0 # 0 = Golden Hour, 1 = Rainstorm, 2 = Night Run
 var _wind_timer: float = 0.0
 var _wind_target: Vector3 = Vector3(1.1, 0.0, 0.3)
+var upgrades: UpgradeManager
+var _upgrade_menu_open: bool = false
 
 func _ready() -> void:
 	drone = get_node(drone_path) as DroneController
@@ -75,12 +77,43 @@ func _ready() -> void:
 	hud_updated.connect(hud.update_telemetry)
 	toast_requested.connect(hud.show_toast)
 
+	upgrades = UpgradeManager.new()
+	upgrades.name = "UpgradeManager"
+	add_child(upgrades)
+	upgrades.upgrades_changed.connect(_sync_upgrades_to_drone)
+	_sync_upgrades_to_drone(upgrades.unlocked)
+
 	_apply_weather(0)
 	_pick_next_request()
+
+func _sync_upgrades_to_drone(u: Dictionary) -> void:
+	if drone == null:
+		return
+	drone.upgrade_lipo_6s = bool(u.get("lipo_6s", false))
+	drone.upgrade_waterproof = bool(u.get("waterproof", false))
+	drone.upgrade_gyro_winch = bool(u.get("gyro_winch", false))
+	drone.upgrade_crossfire = bool(u.get("crossfire_rx", false))
+	if hud != null:
+		hud.refresh_upgrade_panel(upgrades, score, _upgrade_menu_open)
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("cycle_weather"):
 		_apply_weather((weather_idx + 1) % 3)
+	if event is InputEventKey and event.pressed and not event.echo:
+		if event.keycode == KEY_U:
+			_upgrade_menu_open = not _upgrade_menu_open
+			if hud != null:
+				hud.refresh_upgrade_panel(upgrades, score, _upgrade_menu_open)
+		elif _upgrade_menu_open and event.keycode in [KEY_1, KEY_2, KEY_3, KEY_4]:
+			var idx := int(event.keycode - KEY_1)
+			var res := upgrades.try_purchase(idx, score)
+			if res.get("ok", false):
+				score -= int(res.get("cost", 0))
+				toast_requested.emit(str(res.get("msg", "")), false)
+			else:
+				toast_requested.emit(str(res.get("msg", "")), true)
+			if hud != null:
+				hud.refresh_upgrade_panel(upgrades, score, _upgrade_menu_open)
 
 func _physics_process(delta: float) -> void:
 	if current_req == null or drone == null:
@@ -168,6 +201,13 @@ func _on_payload_delivered(item: PayloadItem, is_skill_shot: bool) -> void:
 	streak = mini(5, streak + 1)
 	drone.battery_pct = minf(100.0, drone.battery_pct + 20.0)
 	item.respawn_to_table()
+	if upgrades != null:
+		upgrades.record_delivery(score, streak)
+		if hud != null and _upgrade_menu_open:
+			hud.refresh_upgrade_panel(upgrades, score, true)
+	var wb := get_node_or_null("../HomesteadWorldBuilder") as HomesteadWorldBuilder
+	if wb != null:
+		wb.spawn_delivery_burst(is_skill_shot)
 
 	if is_skill_shot:
 		toast_requested.emit("CRESCENT-MOON SKILL SHOT! 2x BONUS (+%d pts)!" % pts, false)
@@ -191,6 +231,8 @@ func _on_battery_depleted() -> void:
 
 func _apply_weather(idx: int) -> void:
 	weather_idx = idx
+	if drone != null:
+		drone.is_raining = (idx == 1)
 	if world_env == null or world_env.environment == null or sun == null:
 		return
 	var env := world_env.environment

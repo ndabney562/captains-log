@@ -457,3 +457,33 @@ func _process(delta: float) -> void:
 			_tether_mesh.surface_add_vertex(_drone.global_position + Vector3(0.0, -0.06, 0.0))
 			_tether_mesh.surface_add_vertex(_drone.carried_item.global_position + Vector3(0.0, 0.08, 0.0))
 			_tether_mesh.surface_end()
+
+func spawn_delivery_burst(is_skill_shot: bool) -> void:
+	var burst := GPUParticles3D.new()
+	burst.one_shot = true
+	burst.explosiveness = 0.92
+	burst.amount = 64 if is_skill_shot else 32
+	burst.lifetime = 1.15
+	burst.position = Vector3(0.0, 2.15 if is_skill_shot else 1.75, -38.6)
+
+	var pm := ParticleProcessMaterial.new()
+	pm.direction = Vector3(0.0, 1.0, 0.25)
+	pm.spread = 75.0
+	pm.initial_velocity_min = 3.2
+	pm.initial_velocity_max = 7.5 if is_skill_shot else 5.2
+	pm.gravity = Vector3(0.0, -9.0, 0.0)
+	burst.process_material = pm
+
+	var spark := BoxMesh.new()
+	spark.size = Vector3(0.09, 0.09, 0.09)
+	var smat := StandardMaterial3D.new()
+	smat.albedo_color = Color(1.0, 0.86, 0.24) if is_skill_shot else Color(0.32, 1.0, 0.68)
+	smat.emission_enabled = true
+	smat.emission = smat.albedo_color
+	smat.emission_energy_multiplier = 3.5
+	spark.material = smat
+	burst.draw_pass_1 = spark
+
+	add_child(burst)
+	burst.emitting = true
+	get_tree().create_timer(1.6).timeout.connect(burst.queue_free)

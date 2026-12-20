@@ -24,6 +24,8 @@ var _wp_pos: Vector2 = Vector2.ZERO
 var _wp_visible: bool = false
 var _wp_label: String = ""
 var _wp_is_pickup: bool = true
+var _upgrade_panel: PanelContainer
+var _upgrade_body: Label
 
 func _ready() -> void:
 	_apply_studio_theme()
@@ -32,6 +34,7 @@ func _ready() -> void:
 	_osd_canvas.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_osd_canvas.draw.connect(_draw_osd_overlay)
 	add_child(_osd_canvas)
+	_build_upgrade_panel()
 
 func _make_glass(border_col: Color, radius: int = 8) -> StyleBoxFlat:
 	var sb := StyleBoxFlat.new()
@@ -165,7 +168,7 @@ func update_telemetry(s: Dictionary) -> void:
 	if carrying.is_empty():
 		objective_lbl.text = "1. SWOOP OVER THE GLOWING %s ON THE TABLE TO AUTO-HOOK" % str(s.get("req_name", "")).to_upper()
 		objective_lbl.add_theme_color_override("font_color", Color(0.42, 1.0, 0.74))
-		cargo_lbl.text = "MAG-WINCH: READY  |  WASD Fly · Mouse/Q/E Turn · Space/C Alt · Shift Boost · F/Click Drop · M Acro · V Cam · T Weather"
+		cargo_lbl.text = "MAG-WINCH: READY  |  WASD Fly · Mouse/Q/E Turn · Space/C Alt · Shift Boost · F/Click Drop · U Upgrades · M Acro · V Cam · T Weather"
 	else:
 		objective_lbl.text = "2. DELIVER %s TO THE OUTHOUSE — PRESS [F] OR CLICK TO DROP (CRESCENT VENT = 2x!)" % carrying.to_upper()
 		objective_lbl.add_theme_color_override("font_color", Color(1.0, 0.84, 0.34))
@@ -176,3 +179,37 @@ func show_toast(msg: String, is_alert: bool) -> void:
 	toast_lbl.modulate = Color(1.0, 0.48, 0.48) if is_alert else Color(0.52, 1.0, 0.74)
 	toast_lbl.visible = true
 	_toast_timer = 3.2
+
+func _build_upgrade_panel() -> void:
+	_upgrade_panel = PanelContainer.new()
+	_upgrade_panel.visible = false
+	_upgrade_panel.set_anchors_preset(Control.PRESET_CENTER_LEFT)
+	_upgrade_panel.position = Vector2(20, 120)
+	_upgrade_panel.custom_minimum_size = Vector2(410, 0)
+	_upgrade_panel.add_theme_stylebox_override("panel", _make_glass(Color(0.32, 1.0, 0.68, 0.55), 10))
+	_upgrade_body = Label.new()
+	_upgrade_body.add_theme_color_override("font_color", Color(0.92, 0.98, 1.0))
+	_upgrade_body.add_theme_font_size_override("font_size", 13)
+	_upgrade_panel.add_child(_upgrade_body)
+	add_child(_upgrade_panel)
+
+func refresh_upgrade_panel(upgrades: UpgradeManager, score: int, is_open: bool) -> void:
+	if _upgrade_panel == null or upgrades == null:
+		return
+	_upgrade_panel.visible = is_open
+	if not is_open:
+		return
+	var lines: PackedStringArray = [
+		"PORCH UPGRADE BENCH  (AVAILABLE: %d PTS)" % score,
+		"Press [1]–[4] to install · [U] to close",
+		""
+	]
+	for item in UpgradeManager.CATALOG:
+		var installed := upgrades.has_upgrade(item["id"])
+		var tag := "[INSTALLED]" if installed else ("[%s] %d pts" % [item["key"], int(item["cost"])])
+		lines.append("%s  %s\n    %s" % [tag, item["name"], item["desc"]])
+	lines.append("")
+	lines.append("CAREER BEST: %d pts  |  BEST STREAK: x%d  |  DELIVERIES: %d" % [
+		upgrades.best_score, upgrades.best_streak, upgrades.total_deliveries
+	])
+	_upgrade_body.text = "\n".join(lines)

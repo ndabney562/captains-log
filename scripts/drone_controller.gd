@@ -40,6 +40,13 @@ var throttle_norm: float = 0.45
 var wind_vector: Vector3 = Vector3(1.1, 0.0, 0.3)
 var spotlight_on: bool = false
 var nvg_on: bool = false
+var is_raining: bool = false
+
+# Phase 4A Upgrade Flags
+var upgrade_lipo_6s: bool = false
+var upgrade_waterproof: bool = false
+var upgrade_gyro_winch: bool = false
+var upgrade_crossfire: bool = false
 
 var yaw_rad: float = 0.0
 var pitch_rad: float = 0.0
@@ -193,15 +200,17 @@ func _physics_process(delta: float) -> void:
 	if on_pad:
 		battery_pct = minf(100.0, battery_pct + delta * 25.0)
 	else:
-		var drain := (battery_drain_base + throttle_norm * 0.32 + load_kg * 0.16 + (0.32 if boosting else 0.0)) * delta
+		var drain_mult := 0.65 if upgrade_lipo_6s else 1.0
+		var drain := (battery_drain_base + throttle_norm * 0.32 + load_kg * 0.16 + (0.32 if boosting else 0.0)) * drain_mult * delta
 		battery_pct = maxf(0.0, battery_pct - drain)
 		if battery_pct <= 0.0:
 			battery_depleted.emit()
 
 	# RF RSSI & optical static shader
 	var dist := global_position.distance_to(spawn_transform.origin)
-	var shed_penalty := 24.0 if global_position.distance_to(Vector3(-10.0, 1.5, -22.0)) < 7.2 else 0.0
-	rssi_dbm = -36.0 - dist * 0.78 - shed_penalty
+	var shed_penalty := 0.0 if upgrade_crossfire else (24.0 if global_position.distance_to(Vector3(-10.0, 1.5, -22.0)) < 7.2 else 0.0)
+	var dist_factor := 0.38 if upgrade_crossfire else 0.78
+	rssi_dbm = -36.0 - dist * dist_factor - shed_penalty
 	var static_amt := clampf((-rssi_dbm - 62.0) / 42.0, 0.0, 0.85)
 	_update_optics_shader(static_amt)
 
@@ -210,9 +219,10 @@ func _step_stabilized(delta: float, fwd_in: float, str_in: float, yaw_in: float,
 
 	var fwd_dir := Vector3(-sin(yaw_rad), 0.0, -cos(yaw_rad))
 	var right_dir := Vector3(cos(yaw_rad), 0.0, -sin(yaw_rad))
-	var speed_cap := (max_horiz_speed * (boost_multiplier if boosting else 1.0)) / sqrt(mass / dry_mass_kg)
+	var lipo_spd := 1.15 if upgrade_lipo_6s else 1.0
+	var speed_cap := (max_horiz_speed * lipo_spd * (boost_multiplier if boosting else 1.0)) / sqrt(mass / dry_mass_kg)
 	var desired_vel := fwd_dir * (fwd_in * speed_cap) + right_dir * (str_in * speed_cap * 0.88)
-	desired_vel.y = thr_in * climb_speed
+	desired_vel.y = thr_in * climb_speed * lipo_spd
 
 	var vel_err := desired_vel - linear_velocity
 	var force := Vector3(vel_err.x * 5.6, vel_err.y * 6.8 + 9.81, vel_err.z * 5.6) * mass
@@ -246,18 +256,19 @@ func _step_acro(delta: float, fwd_in: float, str_in: float, yaw_in: float, thr_i
 
 func _step_carried_payload(delta: float) -> void:
 	var rest := Vector3(0.0, -winch_length, 0.0)
+	var sway_scale := 0.45 if upgrade_gyro_winch else 1.0
 	var spring := (rest - _pendulum_offset) * 24.0
-	var inertia_pull := -linear_velocity * 0.075
-	var wind_pull := wind_vector * 0.06
+	var inertia_pull := -linear_velocity * 0.075 * sway_scale
+	var wind_pull := wind_vector * 0.06 * sway_scale
 	_pendulum_vel += (spring + inertia_pull + wind_pull) * delta
 	_pendulum_vel *= maxf(0.0, 1.0 - delta * 4.2)
 	_pendulum_offset = (_pendulum_offset + _pendulum_vel * delta).normalized() * winch_length
 
 	carried_item.global_position = global_position + _pendulum_offset
-	carried_item.global_rotation = Vector3(pitch_rad * 0.6, yaw_rad, roll_rad * 0.6)
+	carried_item.global_rotation = Vector3(pitch_rad * 0.6 * sway_scale, yaw_rad, roll_rad * 0.6 * sway_scale)
 
-	var bank_deg := rad_to_deg(maxf(absf(pitch_rad), absf(roll_rad)))
-	carried_item.tick_carried(delta, bank_deg, false)
+	var bank_deg := 0.0 if upgrade_gyro_winch else rad_to_deg(maxf(absf(pitch_rad), absf(roll_rad)))
+	carried_item.tick_carried(delta, bank_deg, is_raining and not upgrade_waterproof)
 
 func hook_item(item: PayloadItem) -> void:
 	if carried_item != null:

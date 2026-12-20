@@ -1,0 +1,101 @@
+extends Node
+class_name UpgradeManager
+
+## Phase 4A: Porch Upgrade Bench & Persistent Stats (user://save_stats.cfg)
+## Manages 4 hardware upgrades purchased with earned delivery points:
+##   1. lipo_6s       (500 pts) — -35% battery drain & +15% flight speed/climb
+##   2. waterproof    (650 pts) — Shields water-sensitive cargo from rainstorms
+##   3. gyro_winch    (800 pts) — Cuts pendulum sway in half & prevents coffee spills
+##   4. crossfire_rx  (450 pts) — Eliminates corrugated metal shed RF static
+
+signal upgrades_changed(unlocked: Dictionary)
+
+const SAVE_PATH := "user://save_stats.cfg"
+
+const CATALOG := [
+	{
+		"id": "lipo_6s",
+		"key": "1",
+		"name": "6S High-Capacity LiPo",
+		"cost": 500,
+		"desc": "-35% battery drain & +15% flight speed"
+	},
+	{
+		"id": "waterproof",
+		"key": "2",
+		"name": "Waterproof Cargo Pod",
+		"cost": 650,
+		"desc": "Blocks rainstorm soak on TP & Phone"
+	},
+	{
+		"id": "gyro_winch",
+		"key": "3",
+		"name": "Gyro-Stabilized Winch",
+		"cost": 800,
+		"desc": "50% less swing & zero Coffee tilt-spill"
+	},
+	{
+		"id": "crossfire_rx",
+		"key": "4",
+		"name": "Crossfire High-Gain RX",
+		"cost": 450,
+		"desc": "Eliminates metal shed RF static"
+	}
+]
+
+var unlocked: Dictionary = {
+	"lipo_6s": false,
+	"waterproof": false,
+	"gyro_winch": false,
+	"crossfire_rx": false
+}
+
+var best_score: int = 0
+var best_streak: int = 1
+var total_deliveries: int = 0
+
+func _ready() -> void:
+	load_stats()
+
+func has_upgrade(id: String) -> bool:
+	return bool(unlocked.get(id, false))
+
+func try_purchase(index: int, available_score: int) -> Dictionary:
+	if index < 0 or index >= CATALOG.size():
+		return {"ok": false, "msg": ""}
+	var item: Dictionary = CATALOG[index]
+	var id: String = item["id"]
+	var cost: int = int(item["cost"])
+	if has_upgrade(id):
+		return {"ok": false, "msg": "%s already installed!" % item["name"]}
+	if available_score < cost:
+		return {"ok": false, "msg": "Need %d pts for %s (have %d)." % [cost, item["name"], available_score]}
+	unlocked[id] = true
+	save_stats()
+	upgrades_changed.emit(unlocked)
+	return {"ok": true, "cost": cost, "name": item["name"], "msg": "INSTALLED: %s!" % item["name"].to_upper()}
+
+func record_delivery(current_score: int, current_streak: int) -> void:
+	total_deliveries += 1
+	best_score = maxi(best_score, current_score)
+	best_streak = maxi(best_streak, current_streak)
+	save_stats()
+
+func save_stats() -> void:
+	var cfg := ConfigFile.new()
+	cfg.set_value("stats", "best_score", best_score)
+	cfg.set_value("stats", "best_streak", best_streak)
+	cfg.set_value("stats", "total_deliveries", total_deliveries)
+	for k in unlocked.keys():
+		cfg.set_value("upgrades", k, unlocked[k])
+	cfg.save(SAVE_PATH)
+
+func load_stats() -> void:
+	var cfg := ConfigFile.new()
+	if cfg.load(SAVE_PATH) != OK:
+		return
+	best_score = int(cfg.get_value("stats", "best_score", 0))
+	best_streak = int(cfg.get_value("stats", "best_streak", 1))
+	total_deliveries = int(cfg.get_value("stats", "total_deliveries", 0))
+	for k in unlocked.keys():
+		unlocked[k] = bool(cfg.get_value("upgrades", k, false))
