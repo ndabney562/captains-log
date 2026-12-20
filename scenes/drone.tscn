@@ -1,0 +1,106 @@
+[gd_scene format=3 uid="uid://cmsbbvm1yaf4p"]
+
+[ext_resource type="Script" uid="uid://ckvvny7l57rh3" path="res://scripts/drone_controller.gd" id="1_drone"]
+[ext_resource type="Shader" uid="uid://bigykithd7xwv" path="res://shaders/fpv_optics.gdshader" id="2_optics"]
+[ext_resource type="Script" uid="uid://bormomrd7qajg" path="res://scripts/drone_audio.gd" id="3_audio"]
+
+[sub_resource type="SphereShape3D" id="SphereShape3D_body"]
+radius = 0.28
+
+[sub_resource type="StandardMaterial3D" id="Mat_carbon"]
+albedo_color = Color(0.11, 0.13, 0.16, 1)
+metallic = 0.78
+roughness = 0.32
+
+[sub_resource type="BoxMesh" id="BoxMesh_frame"]
+material = SubResource("Mat_carbon")
+size = Vector3(0.3, 0.09, 0.36)
+
+[sub_resource type="StandardMaterial3D" id="Mat_prop"]
+transparency = 1
+albedo_color = Color(0.12, 0.15, 0.19, 0.42)
+roughness = 0.4
+
+[sub_resource type="CylinderMesh" id="CylMesh_prop"]
+material = SubResource("Mat_prop")
+top_radius = 0.16
+bottom_radius = 0.16
+height = 0.01
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_fpv"]
+shader = ExtResource("2_optics")
+shader_parameter/barrel_power = 0.065
+shader_parameter/chroma_offset = 0.0022
+shader_parameter/vignette_strength = 0.42
+shader_parameter/grain_amount = 0.022
+shader_parameter/static_intensity = 0.0
+shader_parameter/nvg_amount = 0.0
+
+[node name="Drone" type="RigidBody3D" unique_id=541096046]
+mass = 1.15
+script = ExtResource("1_drone")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="." unique_id=752838235]
+shape = SubResource("SphereShape3D_body")
+
+[node name="GimbalPivot" type="Node3D" parent="." unique_id=1530910595]
+transform = Transform3D(1, 0, 0, 0, 0.990216, 0.139543, 0, -0.139543, 0.990216, 0, 0.06, -0.16)
+
+[node name="FPVCamera" type="Camera3D" parent="GimbalPivot" unique_id=604767443]
+current = true
+fov = 86.0
+near = 0.04
+far = 350.0
+
+[node name="NoseSpotlight" type="SpotLight3D" parent="GimbalPivot" unique_id=333659989]
+light_color = Color(1, 0.96, 0.86, 1)
+light_energy = 0.0
+shadow_enabled = true
+spot_range = 56.0
+spot_angle = 36.0
+
+[node name="DropCamera" type="Camera3D" parent="." unique_id=1682810166]
+transform = Transform3D(1, 0, 0, 0, -4.37114e-08, 1, 0, -1, -4.37114e-08, 0, -0.08, 0)
+fov = 72.0
+
+[node name="ChasePivot" type="Node3D" parent="." unique_id=1851637277]
+transform = Transform3D(1, 0, 0, 0, 0.965926, 0.258819, 0, -0.258819, 0.965926, 0, 0.95, 2.55)
+
+[node name="ChaseCamera" type="Camera3D" parent="ChasePivot" unique_id=1307616837]
+fov = 76.0
+
+[node name="VisualRig" type="Node3D" parent="." unique_id=452699243]
+visible = false
+
+[node name="BodyMesh" type="MeshInstance3D" parent="VisualRig" unique_id=851618885]
+mesh = SubResource("BoxMesh_frame")
+
+[node name="PropFL" type="MeshInstance3D" parent="VisualRig" unique_id=1934618513]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.24, 0.06, -0.24)
+mesh = SubResource("CylMesh_prop")
+
+[node name="PropFR" type="MeshInstance3D" parent="VisualRig" unique_id=1046122371]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.24, 0.06, -0.24)
+mesh = SubResource("CylMesh_prop")
+
+[node name="PropRL" type="MeshInstance3D" parent="VisualRig" unique_id=808728487]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.24, 0.06, 0.24)
+mesh = SubResource("CylMesh_prop")
+
+[node name="PropRR" type="MeshInstance3D" parent="VisualRig" unique_id=353513907]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.24, 0.06, 0.24)
+mesh = SubResource("CylMesh_prop")
+
+[node name="OpticsLayer" type="CanvasLayer" parent="." unique_id=588543857]
+
+[node name="FPVOpticsRect" type="ColorRect" parent="OpticsLayer" unique_id=498216178]
+material = SubResource("ShaderMaterial_fpv")
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="DroneAudio" type="AudioStreamPlayer" parent="." unique_id=882843404]
+script = ExtResource("3_audio")

@@ -1,0 +1,10 @@
+# Godot 4+ caches & exports
+.godot/
+.import/
+export_presets.cfg
+*.translation
+
+# macOS & Python
+.DS_Store
+__pycache__/
+*.pyc

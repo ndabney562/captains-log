@@ -1,0 +1,217 @@
+extends Node
+class_name MissionDirector
+
+## Orchestrates Outhouse Emergency Requests, Auto-Hook Flyby Pickup,
+## Occupant Panic Meter, Scoring, Streaks, Mud Puddle Ruin, and Weather Transitions.
+
+signal hud_updated(state: Dictionary)
+signal toast_requested(message: String, is_alert: bool)
+
+const REQUEST_QUOTES := {
+	"tp": [
+		"\"Uh... slight situation out here. Empty cardboard tube. Send a roll ASAP!\"",
+		"\"Code White! Swoop in and drop it—do NOT dunk it in the mud puddle!\"",
+		"\"Two squares left. Repeat: TWO SQUARES LEFT. Launch the bird!\""
+	],
+	"plunger": [
+		"\"Don't ask questions. Just airlift the big red plunger right now.\"",
+		"\"Level 4 mechanical backup in here. Need the heavy plunger!\""
+	],
+	"phone": [
+		"\"Phone is at 1% and I'm trapped in here. Smooth landing—screen's not insured!\"",
+		"\"Need my phone & charger brick! Don't smash it into the clothesline!\""
+	],
+	"spray": [
+		"\"A horsefly the size of a Buick just got in the moon vent. Send DEET!\"",
+		"\"Mosquitoes are forming a union in here. Airlift the bug spray!\""
+	],
+	"coffee": [
+		"\"Going to be a while... fly me my hot coffee and keep it LEVEL!\"",
+		"\"Morning ritual stalled. Need that ceramic mug—no barrel rolls!\""
+	]
+}
+
+@export var drone_path: NodePath
+@export var outhouse_path: NodePath
+@export var hud_path: NodePath
+@export var world_env_path: NodePath
+@export var sun_path: NodePath
+@export var mud_puddle_pos: Vector3 = Vector3(0.65, 0.05, -36.8)
+@export var mud_puddle_radius: float = 1.75
+
+var drone: DroneController
+var outhouse: OuthouseZone
+var hud: FPVHud
+var world_env: WorldEnvironment
+var sun: DirectionalLight3D
+
+var items: Array[PayloadItem] = []
+var current_req: PayloadItem = null
+var current_quote: String = ""
+var round_num: int = 1
+var score: int = 0
+var deliveries: int = 0
+var streak: int = 1
+var panic_pct: float = 8.0
+var weather_idx: int = 0 # 0 = Golden Hour, 1 = Rainstorm, 2 = Night Run
+var _wind_timer: float = 0.0
+var _wind_target: Vector3 = Vector3(1.1, 0.0, 0.3)
+
+func _ready() -> void:
+	drone = get_node(drone_path) as DroneController
+	outhouse = get_node(outhouse_path) as OuthouseZone
+	hud = get_node(hud_path) as FPVHud
+	world_env = get_node(world_env_path) as WorldEnvironment
+	sun = get_node(sun_path) as DirectionalLight3D
+
+	# Collect all PayloadItem nodes in scene
+	for n in get_tree().get_nodes_in_group("payload_items"):
+		if n is PayloadItem:
+			items.append(n)
+			n.ruined.connect(_on_item_ruined)
+
+	outhouse.payload_delivered.connect(_on_payload_delivered)
+	drone.battery_depleted.connect(_on_battery_depleted)
+	hud_updated.connect(hud.update_telemetry)
+	toast_requested.connect(hud.show_toast)
+
+	_apply_weather(0)
+	_pick_next_request()
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event.is_action_pressed("cycle_weather"):
+		_apply_weather((weather_idx + 1) % 3)
+
+func _physics_process(delta: float) -> void:
+	if current_req == null or drone == null:
+		return
+
+	# Dynamic wind gusts
+	_wind_timer -= delta
+	if _wind_timer <= 0.0:
+		_wind_timer = randf_range(3.5, 7.0)
+		var ang := randf() * TAU
+		var base := 1.4 if weather_idx == 0 else (3.6 if weather_idx == 1 else 1.9)
+		var mag := base * randf_range(0.55, 1.4)
+		_wind_target = Vector3(cos(ang) * mag, 0.0, sin(ang) * mag)
+	drone.wind_vector = drone.wind_vector.lerp(_wind_target, delta * 0.7)
+
+	# Auto-hook requested item on low flyby over the supply table
+	if drone.carried_item == null and current_req.is_on_table:
+		var horiz := Vector2(drone.global_position.x - current_req.global_position.x, drone.global_position.z - current_req.global_position.z).length()
+		var vert := drone.global_position.y - current_req.global_position.y
+		if horiz < drone.auto_hook_radius and vert > -0.4 and vert < 2.2:
+			drone.hook_item(current_req)
+			toast_requested.emit("HOOKED %s! Fly down the trail to the outhouse." % current_req.display_name.to_upper(), false)
+
+	# Check mud puddle hazard on any falling item
+	for it in items:
+		if not it.is_carried and not it.is_on_table and it.global_position.y < 0.25:
+			var d_mud := Vector2(it.global_position.x - mud_puddle_pos.x, it.global_position.z - mud_puddle_pos.z).length()
+			if d_mud < mud_puddle_radius:
+				it.ruin_in_mud()
+
+	# Occupant panic climb
+	var panic_rate := minf(2.0, 0.85 + float(round_num - 1) * 0.14)
+	panic_pct = minf(100.0, panic_pct + panic_rate * delta)
+	outhouse.panic_level = panic_pct
+	if panic_pct >= 100.0:
+		toast_requested.emit("OCCUPANT PANICKED! Resetting request — hustle!", true)
+		streak = 1
+		panic_pct = 15.0
+
+	# Emit HUD snapshot
+	var weather_names := ["GOLDEN HR", "RAINSTORM", "NIGHT RUN"]
+	hud_updated.emit({
+		"alt": maxf(0.0, drone.global_position.y),
+		"spd": drone.linear_velocity.length(),
+		"batt": drone.battery_pct,
+		"rssi": drone.rssi_dbm,
+		"score": score,
+		"streak": streak,
+		"mode": "ACRO" if drone.is_acro else "STAB",
+		"weather": weather_names[weather_idx],
+		"req_name": current_req.display_name,
+		"req_weight": current_req.item_mass_kg,
+		"req_quote": current_quote,
+		"round": round_num,
+		"panic": panic_pct,
+		"carrying": drone.carried_item.display_name if drone.carried_item != null else "",
+		"integrity": drone.carried_item.integrity if drone.carried_item != null else 100.0,
+		"wind": drone.wind_vector.length(),
+		"pitch": drone.rotation.x,
+		"roll": drone.rotation.z
+	})
+
+func _pick_next_request() -> void:
+	if items.is_empty():
+		return
+	if round_num == 1:
+		current_req = items[0]
+	else:
+		current_req = items[randi() % items.size()]
+	panic_pct = 8.0
+	var quotes: Array = REQUEST_QUOTES.get(current_req.item_id, ["\"Need supplies out here ASAP!\""])
+	current_quote = quotes[randi() % quotes.size()]
+	toast_requested.emit("OUTHOUSE ALERT #%d: %s needed!" % [round_num, current_req.display_name], false)
+
+func _on_payload_delivered(item: PayloadItem, is_skill_shot: bool) -> void:
+	if item != current_req:
+		toast_requested.emit("Wrong item! They yelled for %s!" % current_req.display_name, true)
+		item.respawn_to_table()
+		return
+	var base := 300 + int((100.0 - panic_pct) * 5.0) + int(item.integrity * 2.0)
+	var pts := base * (2 if is_skill_shot else 1) * streak
+	score += pts
+	deliveries += 1
+	round_num += 1
+	streak = mini(5, streak + 1)
+	drone.battery_pct = minf(100.0, drone.battery_pct + 20.0)
+	item.respawn_to_table()
+
+	if is_skill_shot:
+		toast_requested.emit("CRESCENT-MOON SKILL SHOT! 2x BONUS (+%d pts)!" % pts, false)
+	else:
+		toast_requested.emit("DELIVERED %s! +%d pts" % [item.display_name.to_upper(), pts], false)
+
+	if deliveries == 3 and weather_idx == 0:
+		_apply_weather(1)
+	elif deliveries == 5 and weather_idx == 1:
+		_apply_weather(2)
+	_pick_next_request()
+
+func _on_item_ruined(_item: PayloadItem, reason: String) -> void:
+	streak = 1
+	toast_requested.emit(reason, true)
+
+func _on_battery_depleted() -> void:
+	toast_requested.emit("BATTERY DEPLETED! Returning drone to porch charging pad.", true)
+	drone.battery_pct = 100.0
+	drone.reset_to_pad()
+
+func _apply_weather(idx: int) -> void:
+	weather_idx = idx
+	if world_env == null or world_env.environment == null or sun == null:
+		return
+	var env := world_env.environment
+	var lookdev := get_node_or_null("../PBRLookdevLoader") as PBRLookdevLoader
+	if lookdev != null:
+		lookdev.load_hdri("res://assets/textures/sky_storm.hdr" if idx == 1 else "res://assets/textures/sky_golden_hour.hdr")
+	if idx == 0: # Golden Hour
+		sun.light_color = Color(1.0, 0.82, 0.60)
+		sun.light_energy = 2.1
+		env.volumetric_fog_density = 0.008
+		env.volumetric_fog_albedo = Color(0.92, 0.78, 0.64)
+		env.tonemap_exposure = 1.08
+	elif idx == 1: # Rainstorm
+		sun.light_color = Color(0.68, 0.78, 0.88)
+		sun.light_energy = 0.75
+		env.volumetric_fog_density = 0.022
+		env.volumetric_fog_albedo = Color(0.45, 0.52, 0.58)
+		env.tonemap_exposure = 0.94
+	else: # Night Run
+		sun.light_color = Color(0.42, 0.56, 0.78)
+		sun.light_energy = 0.22
+		env.volumetric_fog_density = 0.018
+		env.volumetric_fog_albedo = Color(0.08, 0.12, 0.18)
+		env.tonemap_exposure = 0.88

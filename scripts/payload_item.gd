@@ -1,0 +1,80 @@
+extends RigidBody3D
+class_name PayloadItem
+
+## Physical Supply Payload (Toilet Paper, Plunger, Phone+Charger, Bug Spray, Hot Coffee)
+## Tracks integrity, tilt-spill, rain soak, fragile impacts, and mud puddle ruin state.
+
+signal ruined(item: PayloadItem, reason: String)
+
+@export var item_id: String = "tp"
+@export var display_name: String = "Toilet Paper (2-Ply)"
+@export var item_mass_kg: float = 0.25
+@export var is_fragile: bool = false
+@export var is_spillable: bool = false
+@export var is_water_sensitive: bool = true
+
+var integrity: float = 100.0
+var is_carried: bool = false
+var is_on_table: bool = true
+var home_transform: Transform3D
+
+func _ready() -> void:
+	mass = item_mass_kg
+	home_transform = global_transform
+	freeze = true
+	contact_monitor = true
+	max_contacts_reported = 4
+	body_entered.connect(_on_body_entered)
+
+func attach_to_drone() -> void:
+	is_carried = true
+	is_on_table = false
+	freeze = true
+	collision_layer = 0
+	collision_mask = 0
+
+func release_with_velocity(drone_vel: Vector3) -> void:
+	is_carried = false
+	is_on_table = false
+	collision_layer = 2
+	collision_mask = 1
+	freeze = false
+	linear_velocity = drone_vel
+
+func respawn_to_table() -> void:
+	is_carried = false
+	is_on_table = true
+	integrity = 100.0
+	freeze = true
+	linear_velocity = Vector3.ZERO
+	angular_velocity = Vector3.ZERO
+	global_transform = home_transform
+	collision_layer = 2
+	collision_mask = 1
+
+func tick_carried(delta: float, bank_deg: float, is_raining: bool) -> void:
+	if is_spillable and bank_deg > 28.0:
+		integrity = maxf(0.0, integrity - (bank_deg - 26.0) * delta * 1.4)
+		if integrity <= 0.0:
+			ruined.emit(self, "Spilled hot coffee during a steep bank!")
+			respawn_to_table()
+	if is_raining and is_water_sensitive:
+		integrity = maxf(0.0, integrity - delta * 2.8)
+		if integrity <= 0.0:
+			ruined.emit(self, "%s got soaked in the rain!" % display_name)
+			respawn_to_table()
+
+func ruin_in_mud() -> void:
+	integrity = 0.0
+	ruined.emit(self, "SPLASH! %s landed in the mud puddle!" % display_name)
+	respawn_to_table()
+
+func _on_body_entered(_body: Node) -> void:
+	if is_carried or is_on_table:
+		return
+	var impact := linear_velocity.length()
+	if is_fragile and impact > 4.2:
+		integrity = maxf(0.0, integrity - impact * 12.0)
+		if integrity < 35.0:
+			ruined.emit(self, "%s shattered on hard impact!" % display_name)
+			respawn_to_table()
