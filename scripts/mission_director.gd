@@ -101,6 +101,7 @@ var _run_bonus_pts: int = 0
 var _panic_stage: int = 0
 var _stunt_chatter_cd: float = 0.0
 var sfx: SfxSynth
+var haptics: HapticsFeedback
 
 func _ready() -> void:
 	drone = get_node(drone_path) as DroneController
@@ -118,7 +119,8 @@ func _ready() -> void:
 	outhouse.payload_delivered.connect(_on_payload_delivered)
 	drone.battery_depleted.connect(_on_battery_depleted)
 	drone.drop_target_locked.connect(func() -> void:
-		if sfx != null: sfx.play_target_lock())
+		if sfx != null: sfx.play_target_lock()
+		if haptics != null: haptics.pulse_lock())
 	hud_updated.connect(hud.update_telemetry)
 	toast_requested.connect(hud.show_toast)
 	stunt_triggered.connect(hud.show_stunt_popup)
@@ -126,6 +128,10 @@ func _ready() -> void:
 	sfx = SfxSynth.new()
 	sfx.name = "SfxSynth"
 	add_child(sfx)
+
+	haptics = HapticsFeedback.new()
+	haptics.name = "HapticsFeedback"
+	add_child(haptics)
 
 	upgrades = UpgradeManager.new()
 	upgrades.name = "UpgradeManager"
@@ -201,6 +207,8 @@ func _physics_process(delta: float) -> void:
 			_run_bonus_pts = 0
 			if sfx != null:
 				sfx.play_pickup()
+			if haptics != null:
+				haptics.pulse_hook()
 			toast_requested.emit("HOOKED %s! Buzz the windmill, shed, or clothesline for style!" % current_req.display_name.to_upper(), false)
 
 	if _stunt_chatter_cd > 0.0:
@@ -240,6 +248,8 @@ func _physics_process(delta: float) -> void:
 			landed_stunt = true
 			if sfx != null: sfx.play_stunt()
 			stunt_triggered.emit("WINDMILL SLALOM", "+200 STYLE", Color(1.0, 0.56, 0.92))
+		if landed_stunt and haptics != null:
+			haptics.pulse_stunt()
 		if landed_stunt and _stunt_chatter_cd <= 0.0:
 			current_quote = STUNT_REACT_QUOTES[randi() % STUNT_REACT_QUOTES.size()]
 			_stunt_chatter_cd = 4.5
@@ -341,6 +351,8 @@ func _on_payload_delivered(item: PayloadItem, is_skill_shot: bool) -> void:
 			hud.refresh_upgrade_panel(upgrades, score, true)
 	if sfx != null:
 		sfx.play_delivery(is_skill_shot)
+	if haptics != null:
+		haptics.pulse_delivery(is_skill_shot)
 	if outhouse != null:
 		outhouse.flash_delivery_lantern(is_skill_shot)
 	var wb := get_node_or_null("../HomesteadWorldBuilder") as HomesteadWorldBuilder
@@ -365,6 +377,7 @@ func _on_item_ruined(_item: PayloadItem, reason: String) -> void:
 	streak = 1
 	current_quote = MUD_RUIN_QUOTES[randi() % MUD_RUIN_QUOTES.size()]
 	if sfx != null: sfx.play_alert()
+	if haptics != null: haptics.pulse_alert()
 	toast_requested.emit(reason, true)
 
 func _on_battery_depleted() -> void:

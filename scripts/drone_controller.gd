@@ -373,6 +373,22 @@ func _unhandled_input(event: InputEvent) -> void:
 		yaw_rad -= event.relative.x * mouse_sensitivity
 		_gimbal_pitch = clampf(_gimbal_pitch - event.relative.y * mouse_sensitivity * 0.72, -1.25, 0.35)
 
+	if event is InputEventJoypadButton and event.pressed:
+		var jb: InputEventJoypadButton = event as InputEventJoypadButton
+		if jb.button_index == JOY_BUTTON_START:
+			var esc_ev := InputEventKey.new()
+			esc_ev.keycode = KEY_ESCAPE
+			esc_ev.pressed = true
+			Input.parse_input_event(esc_ev)
+			return
+		elif jb.button_index == JOY_BUTTON_B:
+			reset_to_pad()
+			return
+		elif jb.button_index == JOY_BUTTON_RIGHT_SHOULDER:
+			spotlight_on = not spotlight_on
+			spotlight.light_energy = 8.5 if spotlight_on else 0.0
+			return
+
 	if event.is_action_pressed("toggle_flight_mode"):
 		is_acro = not is_acro
 		_apply_angular_locks()
@@ -413,7 +429,16 @@ func _physics_process(delta: float) -> void:
 	var thr_in: float = Input.get_axis("throttle_down", "throttle_up")
 	if not is_mobile_device and (Input.is_key_pressed(KEY_CTRL) or Input.is_key_pressed(KEY_Z) or Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT)):
 		thr_in = -1.0
-	thr_in = clampf(thr_in + touch_throttle + _scroll_alt_impulse, -1.0, 1.0)
+	# Controller L2 precision descent & D-Pad gimbal pitch
+	var joy_l2: float = 0.0
+	if not Input.get_connected_joypads().is_empty():
+		var jid: int = Input.get_connected_joypads()[0]
+		joy_l2 = Input.get_joy_axis(jid, JOY_AXIS_TRIGGER_LEFT)
+		if Input.is_joy_button_pressed(jid, JOY_BUTTON_DPAD_UP):
+			_gimbal_pitch = clampf(_gimbal_pitch + delta * 1.15, -1.25, 0.35)
+		elif Input.is_joy_button_pressed(jid, JOY_BUTTON_DPAD_DOWN):
+			_gimbal_pitch = clampf(_gimbal_pitch - delta * 1.15, -1.25, 0.35)
+	thr_in = clampf(thr_in + touch_throttle + _scroll_alt_impulse - joy_l2, -1.0, 1.0)
 	_scroll_alt_impulse = move_toward(_scroll_alt_impulse, 0.0, delta * 3.8)
 	var boosting: bool = (Input.is_action_pressed("turbo_boost") or touch_boost) and (absf(fwd_in) > 0.1 or absf(str_in) > 0.1)
 

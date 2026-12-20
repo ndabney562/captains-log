@@ -32,7 +32,13 @@ var _target_locked: bool = false
 func _ready() -> void:
 	layer = 12
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	enabled_ui = OS.has_feature("mobile") or OS.has_feature("ios") or OS.has_feature("android")
+	var on_mobile: bool = OS.has_feature("mobile") or OS.has_feature("ios") or OS.has_feature("android")
+	enabled_ui = on_mobile and Input.get_connected_joypads().is_empty()
+	Input.joy_connection_changed.connect(func(_id: int, _connected: bool) -> void:
+		if OS.has_feature("mobile") or OS.has_feature("ios") or OS.has_feature("android"):
+			enabled_ui = Input.get_connected_joypads().is_empty()
+			_sync_visibility()
+	)
 	_build_ui()
 	_sync_visibility()
 
