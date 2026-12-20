@@ -171,7 +171,7 @@ func start_mode(rush: bool) -> void:
 	_apply_weather(0)
 	_pick_next_request()
 	if is_rush_mode:
-		toast_requested.emit("90s OUTHOUSE RUSH! Deliveries +8s · Bullseyes +14s!", false)
+		toast_requested.emit("90s CAPTAIN'S RUSH! Deliveries +8s · Bullseyes +14s!", false)
 
 func _sync_upgrades_to_drone(u: Dictionary) -> void:
 	if drone == null:

@@ -370,7 +370,7 @@ func _build_menu_overlay() -> void:
 	card.add_child(vb)
 
 	_menu_title = Label.new()
-	_menu_title.text = "OUTHOUSE AIRLIFT"
+	_menu_title.text = "CAPTAIN'S LOG"
 	_menu_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_menu_title.add_theme_font_size_override("font_size", 32)
 	_menu_title.add_theme_color_override("font_color", Color(1.0, 0.84, 0.36))
@@ -425,7 +425,7 @@ func _build_menu_overlay() -> void:
 	launch_row.add_child(_start_btn)
 
 	_rush_btn = Button.new()
-	_rush_btn.text = "90s OUTHOUSE RUSH"
+	_rush_btn.text = "90s CAPTAIN'S RUSH"
 	_rush_btn.custom_minimum_size = Vector2(0, 44)
 	_rush_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_rush_btn.add_theme_font_size_override("font_size", 15)
@@ -512,7 +512,7 @@ func _apply_settings_live() -> void:
 func _show_title_screen() -> void:
 	_is_title_mode = true
 	_menu_open = true
-	_menu_title.text = "OUTHOUSE AIRLIFT"
+	_menu_title.text = "CAPTAIN'S LOG"
 	_start_btn.text = "LAUNCH FLIGHT  [SPACE]"
 	_sync_menu_from_save()
 	_menu_overlay.visible = true
@@ -533,7 +533,7 @@ func show_rush_debrief(summary: Dictionary) -> void:
 	_is_title_mode = true
 	_menu_open = true
 	var is_rec: bool = bool(summary.get("is_new_best", false))
-	_menu_title.text = "NEW RUSH RECORD!" if is_rec else "OUTHOUSE RUSH COMPLETE"
+	_menu_title.text = "NEW RUSH RECORD!" if is_rec else "CAPTAIN'S RUSH COMPLETE"
 	_menu_sub.text = "SCORE: %d PTS  ·  DELIVERIES: %d  ·  CRESCENT BULLSEYES: %d" % [
 		int(summary.get("score", 0)), int(summary.get("deliveries", 0)), int(summary.get("bullseyes", 0))
 	]
