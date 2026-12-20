@@ -11,6 +11,9 @@ var _playback: AudioStreamGeneratorPlayback
 var _phases: PackedFloat32Array = PackedFloat32Array([0.0, 0.0, 0.0, 0.0])
 var _detunes: PackedFloat32Array = PackedFloat32Array([1.0, 1.014, 0.988, 1.026])
 var _drone: DroneController
+var _hz_s: float = 132.0
+var _amp_s: float = 0.4
+var _wash_s: float = 0.03
 
 func _ready() -> void:
 	_drone = get_parent() as DroneController
@@ -21,7 +24,7 @@ func _ready() -> void:
 	play()
 	_playback = get_stream_playback() as AudioStreamGeneratorPlayback
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	if _playback == null or _drone == null:
 		return
 	var frames := _playback.get_frames_available()
@@ -31,13 +34,20 @@ func _process(_delta: float) -> void:
 	var spd := _drone.linear_velocity.length()
 	var load_kg := _drone.carried_item.item_mass_kg if _drone.carried_item != null else 0.0
 	var base_hz := 132.0 + _drone.throttle_norm * 165.0 + spd * 8.5 + load_kg * 28.0
-	var amp := master_gain * (0.42 + _drone.throttle_norm * 0.58)
-	var wash_amp := clampf(0.03 + spd * 0.008, 0.02, 0.14)
+	var amp_t := master_gain * (0.42 + _drone.throttle_norm * 0.58)
+	var wash_t := clampf(0.03 + spd * 0.008, 0.02, 0.14)
+	# Smooth toward telemetry so throttle blips spool up/down like real motors (no zipper noise)
+	var k := 1.0 - exp(-delta * 9.0)
+	_hz_s = lerpf(_hz_s, base_hz, k)
+	_amp_s = lerpf(_amp_s, amp_t, k)
+	_wash_s = lerpf(_wash_s, wash_t, k)
+	var amp := _amp_s
+	var wash_amp := _wash_s
 
 	for _i in frames:
 		var sig := 0.0
 		for m in 4:
-			var inc := (base_hz * _detunes[m]) / sample_rate
+			var inc := (_hz_s * _detunes[m]) / sample_rate
 			_phases[m] = fmod(_phases[m] + inc, 1.0)
 			# Saw + soft sine harmonic blend for realistic brushless prop hum
 			var ph := _phases[m]

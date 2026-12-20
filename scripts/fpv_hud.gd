@@ -83,6 +83,8 @@ var _vol_val: Label
 var _is_title_mode: bool = true
 var _menu_open: bool = false
 
+const GAME_VERSION: String = "v0.9.0"
+
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_is_mobile = OS.has_feature("mobile") or OS.has_feature("ios") or OS.has_feature("android") or OS.has_feature("web_ios") or OS.has_feature("web_android")
@@ -708,7 +710,7 @@ func _apply_settings_live() -> void:
 func _show_title_screen() -> void:
 	_is_title_mode = true
 	_menu_open = true
-	_menu_title.text = "CAPTAIN'S LOG"
+	_menu_title.text = "CAPTAIN'S LOG  %s" % GAME_VERSION
 	_menu_sub.text = "Choose Your Pre-Outhouse Meal — Push, Survive Crises & Fly Drone Rescues!"
 	_meal_row.visible = true
 	_start_btn.text = "ENTER OUTHOUSE"

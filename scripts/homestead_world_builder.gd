@@ -1159,7 +1159,7 @@ func _process(delta: float) -> void:
 		var flap: float = sin(_time * 6.5) * 0.28 if (sin(_time * 0.85) > 0.2) else 0.06
 		if _hawk_wing_l != null: _hawk_wing_l.rotation.z = flap
 		if _hawk_wing_r != null: _hawk_wing_r.rotation.z = -flap
-		_wetness_cur = lerpf(_wetness_cur, 1.0 if is_rain else 0.0, delta * 1.2)
+		_wetness_cur = lerpf(_wetness_cur, 1.0 if (_mission != null and _mission.weather_idx == 1) else 0.0, delta * 1.2)
 		if _terrain_mat != null:
 			_terrain_mat.set_shader_parameter("rain_wetness", _wetness_cur)
 

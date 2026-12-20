@@ -2,6 +2,15 @@
 
 All notable changes to **Outhouse Airlift** are documented here.
 
+## [0.9.0] - 2026-12-20
+### Added
+- **Procedural `AudioManager` (`scripts/audio_manager.gd`):** zero external assets; every sound is synthesized once into `AudioStreamWAV` (web-safe, plays after the first user gesture). Door-kick bass thud, Mom/Brother-in-Law text chime, gnome bowling clatter, 3.0 m magnetic TP snap, Throne Room flush + delivery fanfare, and a looping 3D Big Dave grill sizzle.
+- **HUD mute toggle:** `SND ON/OFF` button (top-right) and `M` key, persisted in `user://audio.cfg`.
+- Door kicks now give a decaying camera shake in the Throne Room.
+### Changed
+- Rotor hum now spools smoothly with throttle (no zipper noise).
+- **BBQ tuning:** door-knock window 5.0s → 3.6s, text window 6.0s → 5.0s, longer opening grace (9s/14s), knock/text can no longer chain back-to-back (3s gap), softer penalties (knock +20% suspicion, redline −12 dignity), gentler Sushi/Chili strain (33/s, 40/s), surge spikes capped at 94%, faster cool-down (50/s).
+
 ## [0.4.0] - 2026-12-20
 ### Added
 - **Porch Upgrade Bench (`scripts/upgrade_manager.gd`):** Spend earned points (`U` menu, keys `1`–`4`) on persistent upgrades: **6S LiPo Pack**, **Waterproof Cargo Pod**, **Gyro-Stabilized Winch**, and **Crossfire High-Gain Antenna**.

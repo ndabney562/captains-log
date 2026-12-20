@@ -113,6 +113,7 @@ var _panic_stage: int = 0
 var _stunt_chatter_cd: float = 0.0
 var sfx: SfxSynth
 var haptics: HapticsFeedback
+var audio: AudioManager
 var _beacon: MeshInstance3D
 var _beacon_mat: StandardMaterial3D
 
@@ -147,6 +148,11 @@ func _ready() -> void:
 	haptics.name = "HapticsFeedback"
 	add_child(haptics)
 
+	audio = AudioManager.new()
+	audio.name = "AudioManager"
+	add_child(audio)
+	call_deferred("_start_grill_sizzle")
+
 	upgrades = UpgradeManager.new()
 	upgrades.name = "UpgradeManager"
 	add_child(upgrades)
@@ -162,6 +168,8 @@ func _ready() -> void:
 	throne.session_completed.connect(_on_throne_session_completed)
 	throne.door_kicked.connect(_on_door_kicked)
 	throne.excuse_sent.connect(_on_excuse_sent)
+	throne.text_received.connect(func() -> void:
+		if audio != null: audio.play_text_chime())
 	throne.inlaw_alert.connect(func(msg: String) -> void:
 		if sfx != null: sfx.play_alert()
 		if haptics != null: haptics.pulse_alert()
@@ -170,6 +178,11 @@ func _ready() -> void:
 	_build_objective_beacon()
 	_apply_weather(0)
 	_pick_next_request()
+
+func _start_grill_sizzle() -> void:
+	var wb := get_node_or_null("../HomesteadWorldBuilder") as HomesteadWorldBuilder
+	if wb != null and audio != null:
+		audio.start_grill_sizzle(wb.get_grill_position() + Vector3(0.0, 0.2, 0.0), wb)
 
 func _build_objective_beacon() -> void:
 	_beacon = MeshInstance3D.new()
@@ -266,7 +279,7 @@ func _on_throne_redline() -> void:
 
 func _on_door_kicked(bonus_pts: int) -> void:
 	score += bonus_pts
-	if sfx != null: sfx.play_stunt()
+	if audio != null: audio.play_door_thud()
 	if haptics != null: haptics.pulse_stunt()
 	stunt_triggered.emit("DOOR KICKED SHUT! \"JUST A SEC!\"", "+%d COVER" % bonus_pts, Color(0.32, 1.0, 0.68))
 
@@ -284,7 +297,9 @@ func _on_throne_session_completed(entry: Dictionary) -> void:
 	entry["bonus"] = bonus
 	if upgrades != null:
 		upgrades.record_delivery(score, streak, _run_timer)
-	if sfx != null:
+	if audio != null:
+		audio.play_flush_fanfare()
+	elif sfx != null:
 		sfx.play_delivery(true)
 	if haptics != null:
 		haptics.pulse_delivery(true)
@@ -369,7 +384,8 @@ func _physics_process(delta: float) -> void:
 				_trick_grill = false
 				_trick_dad = false
 				_run_bonus_pts = 0
-				if sfx != null: sfx.play_pickup()
+				if audio != null: audio.play_tp_snap()
+				elif sfx != null: sfx.play_pickup()
 				if haptics != null: haptics.pulse_hook()
 				toast_requested.emit("HOOKED %s! Deliver to the Outhouse!" % current_req.display_name.to_upper(), false)
 
@@ -406,7 +422,8 @@ func _physics_process(delta: float) -> void:
 				if wb_h.check_gnome_bonk(dp, drone.linear_velocity):
 					_run_bonus_pts += 200; score += 200; landed_stunt = true
 					if throne != null: throne.add_inlaw_suspicion(12.0)
-					if sfx != null: sfx.play_stunt()
+					if audio != null: audio.play_gnome_clatter()
+					elif sfx != null: sfx.play_stunt()
 					stunt_triggered.emit("PRIZED GNOME LAUNCHED!", "+200 CHAOS · SUSPICION +12%", Color(1.0, 0.42, 0.32))
 				if not _trick_grill and dp.distance_to(wb_h.get_grill_position()) < 2.9:
 					_trick_grill = true; _run_bonus_pts += 250; score += 250; landed_stunt = true

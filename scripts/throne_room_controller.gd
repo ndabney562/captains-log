@@ -1,7 +1,7 @@
 extends Node3D
 class_name ThroneRoomController
 
-## Captain's Log v0.8.0 — "In-Law Backyard BBQ: The Throne Room"
+## Captain's Log v0.9.0 — "In-Law Backyard BBQ: The Throne Room"
 ## Inside-the-outhouse physical comedy & social-stealth multitasking:
 ## - Food = Real Physics (Brisket = steady, Gas Sushi = Gurgle Surges, 5-Alarm Chili = Seismic Tremors)
 ## - Dad-in-Law ("Big Dave") periodically bangs on the door -> Kick it shut before Cover blows!
@@ -14,6 +14,7 @@ signal strain_redlined()
 signal door_kicked(bonus_pts: int)
 signal excuse_sent(bonus_pts: int, excuse_text: String)
 signal inlaw_alert(message: String)
+signal text_received()
 
 enum MealPreset { BRISKET, GAS_SUSHI, FIVE_ALARM_CHILI }
 
@@ -33,7 +34,7 @@ const MEAL_DATA: Array[Dictionary] = [
 		"name": "Uncle Rick's Gas Sushi",
 		"tag": "RISKY · 1.5x",
 		"mult": 1.5,
-		"strain_rate": 36.0,
+		"strain_rate": 33.0,
 		"relief_rate": 14.8,
 		"surge_interval": 6.5,
 		"tremor_amp": 0.012,
@@ -44,7 +45,7 @@ const MEAL_DATA: Array[Dictionary] = [
 		"name": "Big Dave's 5-Alarm Chili",
 		"tag": "CHAOS · 2.2x",
 		"mult": 2.2,
-		"strain_rate": 45.0,
+		"strain_rate": 40.0,
 		"relief_rate": 13.5,
 		"surge_interval": 4.2,
 		"tremor_amp": 0.028,
@@ -110,6 +111,7 @@ var _surge_timer: float = 5.0
 var _knock_cd: float = 8.5
 var _text_cd: float = 13.0
 var _time: float = 0.0
+var _kick_shake: float = 0.0
 var _base_cam_pos: Vector3 = Vector3(0.0, 1.52, -0.32)
 
 var throne_cam: Camera3D
@@ -206,8 +208,8 @@ func start_session(preset_idx: int) -> void:
 	_redline_cd = 0.0
 	door_knock_active = false
 	text_alert_active = false
-	_knock_cd = 7.5
-	_text_cd = 12.0
+	_knock_cd = 9.0
+	_text_cd = 14.0
 	_surge_timer = float(MEAL_DATA[meal_idx]["surge_interval"])
 	enter_throne_view()
 
@@ -247,6 +249,8 @@ func kick_door_shut() -> void:
 		return
 	door_knock_active = false
 	_knock_cd = randf_range(11.0, 16.0)
+	_text_cd = maxf(_text_cd, 3.0)
+	_kick_shake = 0.075
 	inlaw_suspicion_pct = maxf(0.0, inlaw_suspicion_pct - 6.0)
 	door_kicked.emit(120)
 
@@ -256,6 +260,7 @@ func send_excuse_reply() -> void:
 	var exc: String = text_excuse
 	text_alert_active = false
 	_text_cd = randf_range(13.0, 19.0)
+	_knock_cd = maxf(_knock_cd, 3.0)
 	inlaw_suspicion_pct = maxf(0.0, inlaw_suspicion_pct - 10.0)
 	excuse_sent.emit(100, exc)
 
@@ -291,7 +296,7 @@ func _process(delta: float) -> void:
 		_surge_timer -= delta
 		if _surge_timer <= 0.0:
 			_surge_timer = float(meal["surge_interval"]) * randf_range(0.75, 1.25)
-			strain_pct = minf(98.0, strain_pct + (16.0 if meal_idx == 2 else 11.0))
+			strain_pct = minf(94.0, strain_pct + (14.0 if meal_idx == 2 else 10.0))
 			inlaw_alert.emit("GURGLE SURGE! Release to breathe!" if meal_idx == 1 else "5-ALARM TREMOR! Hold on!")
 
 	# In-Law Door Knock Hazard (Big Dave banging on the door)
@@ -300,7 +305,7 @@ func _process(delta: float) -> void:
 			_knock_cd -= delta
 			if _knock_cd <= 0.0 and not text_alert_active:
 				door_knock_active = true
-				door_knock_timer = 5.0
+				door_knock_timer = 3.6
 				door_knock_quote = DOOR_KNOCK_QUOTES[randi() % DOOR_KNOCK_QUOTES.size()]
 				inlaw_alert.emit(door_knock_quote)
 		else:
@@ -312,9 +317,9 @@ func _process(delta: float) -> void:
 			if door_knock_timer <= 0.0:
 				door_knock_active = false
 				_knock_cd = randf_range(10.0, 14.0)
-				composure_pct = maxf(0.0, composure_pct - 14.0)
-				add_inlaw_suspicion(24.0)
-				inlaw_alert.emit("BIG DAVE JIGGLED THE LATCH! In-Law Suspicion +24%!")
+				composure_pct = maxf(0.0, composure_pct - 12.0)
+				add_inlaw_suspicion(20.0)
+				inlaw_alert.emit("BIG DAVE JIGGLED THE LATCH! In-Law Suspicion +20%!")
 
 		# In-Law Incoming Text Hazard
 		if not text_alert_active:
@@ -322,10 +327,11 @@ func _process(delta: float) -> void:
 			if _text_cd <= 0.0 and not door_knock_active:
 				var pick: Dictionary = INLAW_TEXTS[randi() % INLAW_TEXTS.size()]
 				text_alert_active = true
-				text_alert_timer = 6.0
+				text_alert_timer = 5.0
 				text_sender = str(pick["sender"])
 				text_body = str(pick["body"])
 				text_excuse = str(pick["excuse"])
+				text_received.emit()
 		else:
 			text_alert_timer -= delta
 			if text_alert_timer <= 0.0:
@@ -346,19 +352,20 @@ func _process(delta: float) -> void:
 
 		if strain_pct >= 96.0 and _redline_cd <= 0.0:
 			_redline_cd = 1.15
-			composure_pct = maxf(0.0, composure_pct - 15.0)
-			add_inlaw_suspicion(10.0)
+			composure_pct = maxf(0.0, composure_pct - 12.0)
+			add_inlaw_suspicion(8.0)
 			strain_pct = 60.0
 			strain_redlined.emit()
 	else:
-		strain_pct = maxf(0.0, strain_pct - 46.0 * delta)
+		strain_pct = maxf(0.0, strain_pct - 50.0 * delta)
 
 	# Camera shake from strain + chili tremors + door knocking
 	if throne_cam != null:
 		var strain_sh: float = clampf((strain_pct - 50.0) / 50.0, 0.0, 1.0) * 0.026
 		var tremor_sh: float = float(meal["tremor_amp"]) if pushing_now else 0.0
 		var knock_sh: float = 0.020 if door_knock_active else 0.0
-		var shake: float = strain_sh + tremor_sh + knock_sh
+		_kick_shake = maxf(0.0, _kick_shake - delta * 0.30)
+		var shake: float = strain_sh + tremor_sh + knock_sh + _kick_shake
 		throne_cam.position = _base_cam_pos + Vector3(sin(_time * 44.0) * shake, cos(_time * 51.0) * shake, 0.0)
 		throne_cam.fov = lerpf(throne_cam.fov, 72.0 - clampf(strain_pct / 100.0, 0.0, 1.0) * 5.0, delta * 8.0)
 
