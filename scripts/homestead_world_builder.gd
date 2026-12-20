@@ -84,12 +84,13 @@ func _upgrade_cinematic_lighting() -> void:
 		env.ssao_enabled = true
 		env.ssao_radius = 1.5
 		env.ssao_intensity = 2.2
-		env.ssil_enabled = true
-		env.sdfgi_enabled = true
+		var is_mobile: bool = OS.has_feature("mobile") or OS.has_feature("ios") or OS.has_feature("android")
+		env.ssil_enabled = not is_mobile
+		env.sdfgi_enabled = not is_mobile
 		env.glow_enabled = true
 		env.glow_intensity = 0.28
 		env.glow_bloom = 0.08
-		env.volumetric_fog_enabled = true
+		env.volumetric_fog_enabled = not is_mobile
 		env.volumetric_fog_density = 0.0042
 		env.volumetric_fog_anisotropy = 0.72
 		env.volumetric_fog_albedo = Color(0.96, 0.80, 0.60)

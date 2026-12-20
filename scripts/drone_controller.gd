@@ -93,6 +93,11 @@ var _mouse_grace: float = 0.35
 var _scroll_alt_impulse: float = 0.0
 var agl_height: float = 2.0
 var is_perched: bool = false
+var is_mobile_device: bool = false
+var touch_move: Vector2 = Vector2.ZERO
+var touch_throttle: float = 0.0
+var touch_boost: bool = false
+var _touch_hud: MobileTouchHud
 
 func _ready() -> void:
 	mass = dry_mass_kg
@@ -104,8 +109,14 @@ func _ready() -> void:
 	_build_studio_drone_rig()
 	_build_prop_wash_particles()
 	_build_ballistic_drop_ring()
+	is_mobile_device = OS.has_feature("mobile") or OS.has_feature("ios") or OS.has_feature("android")
 	_apply_camera_mode()
-	_set_mouse_capture(true)
+	if not is_mobile_device:
+		_set_mouse_capture(true)
+	_touch_hud = MobileTouchHud.new()
+	_touch_hud.name = "MobileTouchHud"
+	add_child(_touch_hud)
+	_touch_hud.bind_drone(self)
 
 func _build_studio_drone_rig() -> void:
 	# Hide primitive BoxMesh & any mis-scaled placeholder meshes inside VisualRig
@@ -332,8 +343,19 @@ func _apply_angular_locks() -> void:
 	axis_lock_angular_z = not is_acro
 
 func _set_mouse_capture(captured: bool) -> void:
+	if is_mobile_device:
+		_mouse_captured = false
+		return
 	_mouse_captured = captured
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if captured else Input.MOUSE_MODE_VISIBLE
+
+func apply_touch_look(dx: float, dy: float) -> void:
+	yaw_rad -= dx * mouse_sensitivity * 1.45
+	_gimbal_pitch = clampf(_gimbal_pitch - dy * mouse_sensitivity * 1.05, -1.25, 0.35)
+
+func cycle_camera_mode() -> void:
+	cam_mode = ((int(cam_mode) + 1) % 3) as CameraMode
+	_apply_camera_mode()
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.pressed:
@@ -385,15 +407,15 @@ func _physics_process(delta: float) -> void:
 		return
 	_time += delta
 
-	var fwd_in: float = Input.get_axis("move_backward", "move_forward")
-	var str_in: float = Input.get_axis("move_left", "move_right")
+	var fwd_in: float = clampf(Input.get_axis("move_backward", "move_forward") + touch_move.y, -1.0, 1.0)
+	var str_in: float = clampf(Input.get_axis("move_left", "move_right") + touch_move.x, -1.0, 1.0)
 	var yaw_in: float = Input.get_axis("yaw_right", "yaw_left")
 	var thr_in: float = Input.get_axis("throttle_down", "throttle_up")
-	if Input.is_key_pressed(KEY_CTRL) or Input.is_key_pressed(KEY_Z) or Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT):
+	if not is_mobile_device and (Input.is_key_pressed(KEY_CTRL) or Input.is_key_pressed(KEY_Z) or Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT)):
 		thr_in = -1.0
-	thr_in = clampf(thr_in + _scroll_alt_impulse, -1.0, 1.0)
+	thr_in = clampf(thr_in + touch_throttle + _scroll_alt_impulse, -1.0, 1.0)
 	_scroll_alt_impulse = move_toward(_scroll_alt_impulse, 0.0, delta * 3.8)
-	var boosting: bool = Input.is_action_pressed("turbo_boost") and (absf(fwd_in) > 0.1 or absf(str_in) > 0.1)
+	var boosting: bool = (Input.is_action_pressed("turbo_boost") or touch_boost) and (absf(fwd_in) > 0.1 or absf(str_in) > 0.1)
 
 	var load_kg: float = carried_item.item_mass_kg if carried_item != null else 0.0
 	mass = dry_mass_kg + load_kg
