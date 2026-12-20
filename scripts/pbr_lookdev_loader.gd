@@ -1,9 +1,10 @@
 extends Node
 class_name PBRLookdevLoader
 
-## Phase 2/3 Automatic Look-Dev Loader
-## Upgrades greybox materials & placeholders with downloaded Poly Haven 2K/4K PBR maps,
-## HDRI skies (Golden Hour + Storm), and any Blender/LocalTripo3D .glb hero models in assets/models/.
+## v0.7.0 Look-Dev Loader
+## - Applies Poly Haven PBR maps to architecture & props
+## - Uses crisp ProceduralSky on WebGL2/Mobile (avoids muddy LDR HDRI fallback)
+## - Fixes duplicate fpv_quadcopter.glb clipping into CarbonFPVRig
 
 @export var world_env_path: NodePath
 @export var ground_mesh_path: NodePath
@@ -25,7 +26,11 @@ const ITEM_GLBS := {
 }
 
 func _ready() -> void:
-	load_hdri("res://assets/textures/sky_golden_hour.hdr")
+	# Only use HDR panorama on desktop Forward+; WebGL2 & mobile use crisp ProceduralSky
+	var is_web_or_mobile: bool = OS.has_feature("web") or OS.has_feature("mobile") or OS.has_feature("ios") or OS.has_feature("android")
+	if not is_web_or_mobile:
+		load_hdri("res://assets/textures/sky_golden_hour.hdr")
+
 	_apply_pbr_set(ground_mesh_path, "res://assets/textures/forest_ground", Vector3(26, 26, 1))
 	_apply_pbr_set(trail_mesh_path, "res://assets/textures/dirt_trail", Vector3(1.2, 11, 1))
 	_apply_pbr_set(mud_mesh_path, "res://assets/textures/wet_mud", Vector3(2, 2, 1), 0.12, 0.18)
@@ -33,16 +38,14 @@ func _ready() -> void:
 	_apply_pbr_set(table_mesh_path, "res://assets/textures/wood_planks", Vector3(2.0, 1.0, 1))
 	_apply_pbr_set(shed_mesh_path, "res://assets/textures/corrugated_metal", Vector3(2.2, 1.6, 1), 0.42, 0.72)
 
-	# Also apply weathered wood PBR to greybox outhouse until outhouse_hero.glb is present
 	var oh := get_node_or_null(outhouse_node_path)
 	if oh != null:
 		var oh_mesh := oh.get_node_or_null("OuthouseBody/OuthouseMesh")
 		if oh_mesh != null:
 			_apply_pbr_set(oh_mesh.get_path(), "res://assets/textures/wood_planks", Vector3(1.5, 1.5, 1))
 
-	# Auto-swap any hero .glb models present in assets/models/
 	_swap_hero_glb(outhouse_node_path, "res://assets/models/outhouse_hero.glb", "OuthouseBody/OuthouseMesh")
-	_swap_hero_glb(drone_node_path, "res://assets/models/fpv_quadcopter.glb", "VisualRig/BodyMesh", "VisualRig")
+	# NOTE: Do not swap fpv_quadcopter.glb onto VisualRig — CarbonFPVRig is the single clean drone model.
 
 	var items_root := get_node_or_null(supply_items_path)
 	if items_root != null:
@@ -52,6 +55,9 @@ func _ready() -> void:
 				_swap_hero_glb(item_node.get_path(), ITEM_GLBS[node_name], "Mesh")
 
 func load_hdri(hdr_path: String) -> void:
+	var is_web_or_mobile: bool = OS.has_feature("web") or OS.has_feature("mobile") or OS.has_feature("ios") or OS.has_feature("android")
+	if is_web_or_mobile:
+		return
 	var we := get_node_or_null(world_env_path) as WorldEnvironment
 	if we == null or we.environment == null:
 		return
@@ -75,6 +81,7 @@ func _apply_pbr_set(mesh_path: NodePath, folder: String, uv_scale: Vector3, roug
 		return
 	var mat := StandardMaterial3D.new()
 	mat.albedo_texture = load(albedo_p)
+	mat.albedo_color = Color(1.12, 1.08, 1.02)
 	var norm_p := _find_tex(folder + "/normal")
 	if not norm_p.is_empty():
 		mat.normal_enabled = true

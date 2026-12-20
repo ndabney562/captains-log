@@ -84,33 +84,55 @@ func _upgrade_cinematic_lighting() -> void:
 	var we := get_node_or_null("../WorldEnvironment") as WorldEnvironment
 	if we != null and we.environment != null:
 		var env: Environment = we.environment
+		# Crisp Firewatch-inspired ProceduralSky that renders vividly on WebGL2 AND Metal
+		var sky_mat := ProceduralSkyMaterial.new()
+		sky_mat.sky_top_color = Color(0.14, 0.36, 0.68)
+		sky_mat.sky_horizon_color = Color(0.98, 0.72, 0.46)
+		sky_mat.sky_curve = 0.22
+		sky_mat.ground_bottom_color = Color(0.18, 0.24, 0.16)
+		sky_mat.ground_horizon_color = Color(0.84, 0.68, 0.48)
+		sky_mat.sun_angle_max = 18.0
+		sky_mat.sun_curve = 0.12
+		var sky := Sky.new()
+		sky.sky_material = sky_mat
+		env.sky = sky
+		env.background_mode = Environment.BG_SKY
+
 		env.tonemap_mode = Environment.TONE_MAPPER_ACES
-		env.tonemap_exposure = 0.84
-		env.ambient_light_sky_contribution = 0.62
-		env.ssao_enabled = true
-		env.ssao_radius = 1.5
-		env.ssao_intensity = 2.2
+		env.tonemap_exposure = 1.14
+		env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
+		env.ambient_light_sky_contribution = 0.85
+		env.ambient_light_energy = 0.78
+
 		var is_mobile: bool = OS.has_feature("mobile") or OS.has_feature("ios") or OS.has_feature("android") or OS.has_feature("web")
+		env.ssao_enabled = not is_mobile
+		env.ssao_radius = 1.4
+		env.ssao_intensity = 1.6
 		env.ssil_enabled = not is_mobile
 		env.sdfgi_enabled = not is_mobile
 		env.glow_enabled = true
-		env.glow_intensity = 0.28
-		env.glow_bloom = 0.08
-		env.volumetric_fog_enabled = not is_mobile
-		env.volumetric_fog_density = 0.0042
-		env.volumetric_fog_anisotropy = 0.72
-		env.volumetric_fog_albedo = Color(0.96, 0.80, 0.60)
-		env.volumetric_fog_ambient_inject = 0.22
+		env.glow_intensity = 0.32
+		env.glow_bloom = 0.10
+
+		# Crisp depth fog that works identically on WebGL2, iOS & macOS
+		env.fog_enabled = true
+		env.fog_mode = Environment.FOG_MODE_EXPONENTIAL
+		env.fog_light_color = Color(0.94, 0.78, 0.58)
+		env.fog_light_energy = 1.15
+		env.fog_density = 0.0055
+		env.fog_aerial_perspective = 0.55
+		env.volumetric_fog_enabled = false
+
 		env.adjustment_enabled = true
-		env.adjustment_contrast = 1.12
-		env.adjustment_saturation = 1.15
+		env.adjustment_brightness = 1.04
+		env.adjustment_contrast = 1.08
+		env.adjustment_saturation = 1.22
 
 	var sun := get_node_or_null("../SunLight") as DirectionalLight3D
 	if sun != null:
-		# Deep golden-hour sun raking diagonally through the pine boughs
-		sun.rotation_degrees = Vector3(-18.0, 44.0, 0.0)
-		sun.light_color = Color(1.0, 0.78, 0.52)
-		sun.light_energy = 1.85
+		sun.rotation_degrees = Vector3(-24.0, 42.0, 0.0)
+		sun.light_color = Color(1.0, 0.86, 0.64)
+		sun.light_energy = 2.15
 		sun.shadow_enabled = true
 		sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
 		sun.directional_shadow_max_distance = 95.0

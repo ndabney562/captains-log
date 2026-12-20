@@ -191,7 +191,11 @@ func _make_top_chip(label: String, left_off: float) -> Button:
 
 func _sync_visibility() -> void:
 	if _root != null:
-		_root.visible = enabled_ui and not get_tree().paused
+		var in_throne: bool = false
+		var md := get_node_or_null("../../MissionDirector") as MissionDirector
+		if md != null and md.throne != null:
+			in_throne = md.throne.is_active
+		_root.visible = enabled_ui and not get_tree().paused and not in_throne
 
 func _input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_G:
