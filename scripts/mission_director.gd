@@ -234,7 +234,11 @@ func _physics_process(delta: float) -> void:
 		"pitch": drone.pitch_rad,
 		"roll": drone.roll_rad,
 		"run_timer": _run_timer,
-		"boosting": Input.is_action_pressed("turbo_boost")
+		"boosting": Input.is_action_pressed("turbo_boost"),
+		"yaw": drone.yaw_rad,
+		"perched": drone.is_perched,
+		"drone_pos": drone.global_position,
+		"target_pos": (Vector3(0.0, 1.9, -38.5) if drone.carried_item != null else current_req.global_position)
 	})
 
 func _pick_next_request() -> void:

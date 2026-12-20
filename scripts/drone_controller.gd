@@ -88,6 +88,7 @@ var _drop_ring_mat: StandardMaterial3D
 var _mouse_grace: float = 0.35
 var _scroll_alt_impulse: float = 0.0
 var agl_height: float = 2.0
+var is_perched: bool = false
 
 func _ready() -> void:
 	mass = dry_mass_kg
@@ -381,7 +382,31 @@ func _physics_process(delta: float) -> void:
 	var load_kg: float = carried_item.item_mass_kg if carried_item != null else 0.0
 	mass = dry_mass_kg + load_kg
 
-	if not is_acro:
+	# Porch Charging H-Pad Auto-Perch & Instant Liftoff
+	var pad_xz: float = Vector2(global_position.x - spawn_transform.origin.x, global_position.z - spawn_transform.origin.z).length()
+	if not is_perched:
+		if pad_xz < 1.25 and global_position.y < 0.92 and thr_in < -0.15 and linear_velocity.length() < 3.5:
+			is_perched = true
+			linear_velocity = Vector3.ZERO
+			pitch_rad = 0.0
+			roll_rad = 0.0
+	else:
+		if thr_in > 0.15 or absf(fwd_in) > 0.15 or absf(str_in) > 0.15:
+			is_perched = false
+
+	if is_perched:
+		var pad_pos := Vector3(spawn_transform.origin.x, 0.56, spawn_transform.origin.z)
+		global_position = global_position.lerp(pad_pos, clampf(delta * 8.0, 0.0, 1.0))
+		linear_velocity = Vector3.ZERO
+		apply_central_force(Vector3.UP * 9.81 * mass)
+		pitch_rad = lerpf(pitch_rad, 0.0, delta * 10.0)
+		roll_rad = lerpf(roll_rad, 0.0, delta * 10.0)
+		yaw_rad += yaw_in * yaw_rate_rad * delta
+		gimbal_pivot.rotation = Vector3(_gimbal_pitch, yaw_rad, 0.0)
+		visual_rig.rotation = Vector3(0.0, yaw_rad, 0.0)
+		chase_pivot.rotation = Vector3(0.0, lerp_angle(_chase_yaw, yaw_rad, delta * 6.0), 0.0)
+		throttle_norm = 0.08
+	elif not is_acro:
 		_step_stabilized(delta, fwd_in, str_in, yaw_in, thr_in, boosting, load_kg)
 	else:
 		_step_acro(delta, fwd_in, str_in, yaw_in, thr_in, boosting)
@@ -404,9 +429,9 @@ func _physics_process(delta: float) -> void:
 		_step_carried_payload(delta)
 	_update_ballistic_drop_ring()
 
-	# Rear LED boost reactive color (Red cruise -> Cyan turbo pulse)
-	var led_col: Color = Color(0.22, 0.95, 1.0) if boosting else Color(1.0, 0.22, 0.16)
-	var led_energy: float = (4.8 + sin(_time * 24.0) * 1.4) if boosting else 3.2
+	# Rear LED reactive color (Emerald charging on pad -> Cyan boost -> Red cruise)
+	var led_col: Color = Color(0.25, 1.0, 0.58) if is_perched else (Color(0.22, 0.95, 1.0) if boosting else Color(1.0, 0.22, 0.16))
+	var led_energy: float = (3.4 + sin(_time * 6.0) * 1.6) if is_perched else ((4.8 + sin(_time * 24.0) * 1.4) if boosting else 3.2)
 	for lm: StandardMaterial3D in _rear_leds:
 		lm.albedo_color = led_col
 		lm.emission = led_col
@@ -422,10 +447,10 @@ func _physics_process(delta: float) -> void:
 	fpv_cam.h_offset = sin(_time * 47.0) * _shake_amp
 	fpv_cam.v_offset = cos(_time * 53.0) * _shake_amp
 
-	# Battery & pad recharge
-	var on_pad: bool = global_position.distance_to(spawn_transform.origin) < 1.8 and agl < 1.8
+	# Battery & rapid pad recharge
+	var on_pad: bool = is_perched or (pad_xz < 1.6 and agl < 1.8)
 	if on_pad:
-		battery_pct = minf(100.0, battery_pct + delta * 25.0)
+		battery_pct = minf(100.0, battery_pct + delta * (48.0 if is_perched else 25.0))
 	else:
 		var drain_mult: float = 0.65 if upgrade_lipo_6s else 1.0
 		var drain: float = (battery_drain_base + throttle_norm * 0.32 + load_kg * 0.16 + (0.32 if boosting else 0.0)) * drain_mult * delta
@@ -555,6 +580,7 @@ func reset_to_pad() -> void:
 		carried_item.respawn_to_table()
 		carried_item = null
 		cargo_changed.emit(null)
+	is_perched = false
 	global_transform = spawn_transform
 	linear_velocity = Vector3.ZERO
 	angular_velocity = Vector3.ZERO

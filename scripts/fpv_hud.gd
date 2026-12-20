@@ -32,6 +32,9 @@ var _stunt_pts: Label
 var _stunt_timer: float = 0.0
 var _speed_cur: float = 0.0
 var _alt_cur: float = 2.0
+var _yaw_cur: float = 0.0
+var _target_bearing: float = 0.0
+var _is_perched: bool = false
 var _is_boosting: bool = false
 var _menu_overlay: ColorRect
 var _menu_title: Label
@@ -187,6 +190,34 @@ func _draw_osd_overlay() -> void:
 	var fh: float = bar_h * fill_t
 	_osd_canvas.draw_rect(Rect2(bar_x, center.y + bar_h * 0.5 - fh, 5.0, fh), bar_col, true)
 
+	# Top 360-Degree Compass Heading Strip with Target Bearing Chevron
+	var comp_w: float = 340.0
+	var comp_y: float = 48.0
+	var comp_x0: float = center.x - comp_w * 0.5
+	_osd_canvas.draw_rect(Rect2(comp_x0, comp_y - 12.0, comp_w, 22.0), Color(0.04, 0.06, 0.09, 0.62), true)
+	var heading_deg: float = fposmod(-rad_to_deg(_yaw_cur), 360.0)
+	var px_per_deg: float = comp_w / 120.0
+	var font_c := ThemeDB.fallback_font
+	var cardinals: Dictionary = {0: "N", 45: "NE", 90: "E", 135: "SE", 180: "S", 225: "SW", 270: "W", 315: "NW"}
+	for deg_step in range(0, 360, 15):
+		var diff: float = fposmod(float(deg_step) - heading_deg + 540.0, 360.0) - 180.0
+		if absf(diff) > 58.0:
+			continue
+		var tx: float = center.x + diff * px_per_deg
+		var is_card: bool = cardinals.has(deg_step)
+		_osd_canvas.draw_line(Vector2(tx, comp_y + 4.0), Vector2(tx, comp_y + (9.0 if is_card else 7.0)), Color(0.75, 0.90, 1.0, 0.7 if is_card else 0.35), 1.4)
+		if is_card:
+			_osd_canvas.draw_string(font_c, Vector2(tx - 10.0, comp_y + 2.0), str(cardinals[deg_step]), HORIZONTAL_ALIGNMENT_CENTER, 20, 11, Color(0.88, 0.96, 1.0, 0.9))
+
+	# Target Bearing Pip on Compass
+	var tgt_deg: float = fposmod(-rad_to_deg(_target_bearing), 360.0)
+	var t_diff: float = clampf(fposmod(tgt_deg - heading_deg + 540.0, 360.0) - 180.0, -56.0, 56.0)
+	var pip_x: float = center.x + t_diff * px_per_deg
+	var pip_col: Color = Color(0.32, 1.0, 0.68, 0.95) if _wp_is_pickup else Color(1.0, 0.82, 0.28, 0.95)
+	_osd_canvas.draw_colored_polygon(PackedVector2Array([
+		Vector2(pip_x, comp_y + 10.0), Vector2(pip_x - 5.0, comp_y + 16.0), Vector2(pip_x + 5.0, comp_y + 16.0)
+	]), pip_col)
+
 	# 3D Projected Waypoint Diamond
 	if _wp_visible:
 		var wc := Color(0.32, 1.0, 0.68, 0.95) if _wp_is_pickup else Color(1.0, 0.82, 0.28, 0.95)
@@ -204,7 +235,12 @@ func update_telemetry(s: Dictionary) -> void:
 	_roll = float(s.get("roll", 0.0))
 	_speed_cur = float(s.get("spd", 0.0))
 	_alt_cur = float(s.get("alt", 0.0))
+	_yaw_cur = float(s.get("yaw", 0.0))
+	_is_perched = bool(s.get("perched", false))
 	_is_boosting = bool(s.get("boosting", false))
+	var dp: Vector3 = s.get("drone_pos", Vector3.ZERO)
+	var tp: Vector3 = s.get("target_pos", Vector3.ZERO)
+	_target_bearing = atan2(-(tp.x - dp.x), -(tp.z - dp.z))
 	var volts := 13.2 + (float(s.get("batt", 100.0)) / 100.0) * 3.6
 	var carrying_now := str(s.get("carrying", ""))
 	var run_str: String = ("  |  RUN %.1fs" % float(s.get("run_timer", 0.0))) if not carrying_now.is_empty() else ""
@@ -219,7 +255,10 @@ func update_telemetry(s: Dictionary) -> void:
 	panic_bar.value = float(s.get("panic", 8.0))
 
 	var carrying := str(s.get("carrying", ""))
-	if carrying.is_empty():
+	if _is_perched:
+		objective_lbl.text = "PERCHED ON CHARGING PAD (%d%%) — TAP [SPACE] OR [WASD] TO LAUNCH" % int(s.get("batt", 100.0))
+		objective_lbl.add_theme_color_override("font_color", Color(0.35, 1.0, 0.72))
+	elif carrying.is_empty():
 		objective_lbl.text = "1. SWOOP OVER THE GLOWING %s ON THE TABLE TO AUTO-HOOK" % str(s.get("req_name", "")).to_upper()
 		objective_lbl.add_theme_color_override("font_color", Color(0.42, 1.0, 0.74))
 		cargo_lbl.text = "MAG-WINCH: READY  |  WASD Fly · Mouse/Q/E Turn · Space Up · C/Ctrl/Z/RClick Down · Shift Boost · F/Click Drop · U Upgrades · R Reset · M Acro · V Cam · T Weather"

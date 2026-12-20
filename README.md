@@ -6,7 +6,7 @@
 
 <p align="center">
   <strong>A deadpan-serious, photorealistic 3D FPV drone delivery simulator set on a Pacific Northwest homestead.</strong><br/>
-  <code>Godot 4.4+ Forward+</code> · <code>Blender 5.3.1 GLB</code> · <code>Poly Haven 2K CC0 PBR</code> · <code>v0.4 Playable Vertical Slice</code>
+  <code>Godot 4.8 Forward+</code> · <code>Blender 5.3.1 GLB</code> · <code>Poly Haven 2K CC0 PBR</code> · <code>v0.4 Playable Vertical Slice</code>
 </p>
 
 ## Premise
@@ -17,7 +17,7 @@ Swoop low over the porch supply table to auto-hook the requested item onto your 
 
 ## Key Features
 
-- **Jitter-Free 6-DOF Quadcopter Flight:** Dual-mode physics controller supporting **Stabilized** (smooth gimbal-banked flight) and full torque-driven **Acro FPV**, plus ground-effect cushion, dynamic crosswinds, and battery recharge on the illuminated porch H-pad.
+- **Studio Carbon-Fiber 6-DOF FPV Rig:** Matte carbon X-frame, titanium/copper brushless motors, LiPo + red strap, HD lens, VTX antenna, boost/charge-reactive LEDs, prop-wash dust, spring-damped Chase Cam (`V`), **Auto-Perch rapid recharge** on the porch H-pad, and a live gold **Ballistic Drop-Zone Predictor Ring**.
 - **5 Physical Payloads with Distinct Flight Profiles:**
 
   | Payload | Mass | Hazard Sensitivity |
@@ -28,9 +28,9 @@ Swoop low over the porch supply table to auto-hook the requested item onto your 
   | **Bug Spray Can** | `0.50 kg` | Balanced utility run |
   | **Hot Coffee Mug** | `0.62 kg` | Fragile · Spills on aggressive banks (`> 28°`) |
 
-- **Pacific Northwest Homestead Look-Dev:** Godot 4 Forward+ ACES Filmic tonemapping, volumetric fog, SSAO, SDFGI, 2K Poly Haven PBR textures & HDRI skies, 6,500 GPU wind-swaying grass blades, 48 conifers, glowing cabin windows, storm rain particles, and live winch tether physics.
-- **Dark-Glass FPV OSD & Lens Optics:** Betaflight/DJI-inspired translucent telemetry bar, live pitch/roll Artificial Horizon, 3D-projected Waypoint Diamond, subtle barrel distortion, RF static near the metal shed, and toggleable Night Vision (NVG).
-- **Procedural Spatial Audio:** Real-time 4-rotor RPM synthesizer coupled to throttle/boost and 3D positional outhouse door-knocking audio as occupant panic climbs.
+- **Photogrammetry PNW Homestead:** Sculpted 136×136 undulating terrain with 3-layer 2K PBR splat shader + rain wetness, **13 CC0 Poly Haven photogrammetry models** (58+ pine & fir conifers, ferns, grass clumps, mossy boulders, shrubs, logs, stumps, rustic wooden supply cabinet, lanterns, barrels), a **wind-driven spinning Windmill Tower**, **6 knockable physics crates**, cabin chimney hearth smoke, and warm backlit outhouse crescent vent.
+- **Dark-Glass FPV OSD, Compass & Title/Settings Overlay:** Translucent telemetry bar, live 360° **Compass Heading Strip** with target bearing chevron, left **AGL Altitude Tape**, right **Speed/Boost Gauge**, Artificial Horizon, 3D Waypoint Diamond, **4 aerial stunt combos** (`Under the Clothesline`, `Shed Roof Skim`, `Low-Altitude Razor`, `Windmill Slalom`), **Gold/Silver/Bronze** time-trial medals, and a launch Title Screen + `Esc` Pause/Settings menu (Sensitivity, FOV, Volume).
+- **Procedural Spatial & Tactile Audio:** Real-time 4-rotor RPM synth, 3D positional outhouse door-knocking, plus synthesized PCM chimes (`sfx_synth.gd`) for cargo hook, stunt combos, delivery fanfares, and mud alerts.
 - **Porch Upgrade Bench (Phase 4A):** Spend earned delivery points on persistent hardware upgrades (**6S LiPo**, **Waterproof Cargo Pod**, **Gyro-Stabilized Winch**, **Crossfire High-Gain Antenna**) saved locally to `user://save_stats.cfg`.
 
 ## Quickstart
@@ -44,7 +44,7 @@ Swoop low over the porch supply table to auto-hook the requested item onto your 
 | Action | Keyboard / Mouse | Gamepad (Mode 2) |
 | :--- | :--- | :--- |
 | **Pitch / Roll** | `W A S D` or `Arrow Keys` | Right Stick |
-| **Climb / Descend** | `Space` / `C` | Left Stick Up / Down |
+| **Climb / Descend** | `Space` / `C`, `Ctrl`, `Z`, `Right-Click`, `Scroll`, or Look-to-Dive (`W`) | Left Stick Up / Down |
 | **Yaw / Gimbal Look** | `Mouse` (click to capture) or `Q` / `E` | Left Stick Left / Right |
 | **Turbo Boost** | `Shift` | `R2` / Right Trigger |
 | **Grab / Release Winch** | Auto-Hook on low flyby · `F` or `Left Click` to drop | `A` / `Cross` |
@@ -52,7 +52,7 @@ Swoop low over the porch supply table to auto-hook the requested item onto your 
 | **Cycle Camera (FPV / Drop / Chase)** | `V` | `Y` / `Triangle` |
 | **Porch Upgrade Bench** | `U` (with `1`–`4` to purchase) | — |
 | **Cycle Weather (Golden / Storm / Night)** | `T` | — |
-| **Spotlight / NVG / Reset to Pad** | `L` / `N` / `R` | — |
+| **Spotlight / NVG / Reset / Pause** | `L` / `N` / `R` / `Esc` | — |
 
 ## Project Structure
 
