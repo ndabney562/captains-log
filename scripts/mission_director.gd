@@ -32,6 +32,39 @@ const REQUEST_QUOTES := {
 	]
 }
 
+const PANIC_45_QUOTES: Array[String] = [
+	"\"ETA check?! I can hear the props—don't tease me!\"",
+	"\"Still waiting in here, Maverick. Punch the throttle!\"",
+	"\"Clock is ticking out here. Let's pick up the pace!\""
+]
+
+const PANIC_75_QUOTES: Array[String] = [
+	"\"CRITICAL SITUATION! My legs have gone completely numb!\"",
+	"\"HOLD SHIFT! TURBO! I am begging you—SEND IT!\"",
+	"\"Door latch is vibrating! Drop it NOW before I lose it!\""
+]
+
+const PANIC_90_QUOTES: Array[String] = [
+	"\"MAYDAY! MAYDAY! TEN SECONDS TO TOTAL CATASTROPHE!\"",
+	"\"THIS IS NOT A DRILL! THROUGH THE MOON VENT—NOW!\""
+]
+
+const STUNT_REACT_QUOTES: Array[String] = [
+	"\"Are you doing TRICKS out there?! I am fighting for my life!\"",
+	"\"Quit hot-dogging around the yard and drop the package!\"",
+	"\"Great drone footage—terrible customer service. Move it!\""
+]
+
+const MUD_RUIN_QUOTES: Array[String] = [
+	"\"NO! NOT THE MUD PUDDLE! Grab a fresh one off the table!\"",
+	"\"You dunked it?! Do I look like I have time for a rinse cycle?!\""
+]
+
+const BULLSEYE_PRAISE: Array[String] = [
+	"RADIO: \"Right through the crescent vent! You're an absolute legend.\"",
+	"RADIO: \"Surgical drop! Put that one on the highlight reel.\""
+]
+
 @export var drone_path: NodePath
 @export var outhouse_path: NodePath
 @export var hud_path: NodePath
@@ -65,6 +98,8 @@ var _trick_roof_skim: bool = false
 var _trick_low_razor: bool = false
 var _trick_windmill: bool = false
 var _run_bonus_pts: int = 0
+var _panic_stage: int = 0
+var _stunt_chatter_cd: float = 0.0
 var sfx: SfxSynth
 
 func _ready() -> void:
@@ -166,35 +201,46 @@ func _physics_process(delta: float) -> void:
 				sfx.play_pickup()
 			toast_requested.emit("HOOKED %s! Buzz the windmill, shed, or clothesline for style!" % current_req.display_name.to_upper(), false)
 
+	if _stunt_chatter_cd > 0.0:
+		_stunt_chatter_cd -= delta
+
 	# Live aerial stunt & risk-reward trick tracking while carrying cargo
 	if drone.carried_item != null:
 		_run_timer += delta
 		var dp: Vector3 = drone.global_position
 		var spd: float = drone.linear_velocity.length()
+		var landed_stunt: bool = false
 		if not _trick_under_line and absf(dp.z + 19.0) < 1.6 and absf(dp.x) < 7.2 and dp.y < 3.05 and spd > 4.0:
 			_trick_under_line = true
 			_run_bonus_pts += 150
 			score += 150
+			landed_stunt = true
 			if sfx != null: sfx.play_stunt()
 			stunt_triggered.emit("UNDER THE CLOTHESLINE", "+150 STYLE", Color(0.28, 0.96, 1.0))
 		if not _trick_roof_skim and Vector2(dp.x + 10.0, dp.z + 22.0).length() < 3.8 and dp.y > 2.9 and dp.y < 5.2 and spd > 5.0:
 			_trick_roof_skim = true
 			_run_bonus_pts += 150
 			score += 150
+			landed_stunt = true
 			if sfx != null: sfx.play_stunt()
 			stunt_triggered.emit("SHED ROOF SKIM", "+150 STYLE", Color(1.0, 0.78, 0.28))
 		if not _trick_low_razor and dp.z < -8.0 and dp.z > -35.0 and dp.y < 1.85 and spd > 11.5:
 			_trick_low_razor = true
 			_run_bonus_pts += 120
 			score += 120
+			landed_stunt = true
 			if sfx != null: sfx.play_stunt()
 			stunt_triggered.emit("LOW-ALTITUDE RAZOR", "+120 STYLE", Color(0.38, 1.0, 0.68))
 		if not _trick_windmill and Vector2(dp.x - 9.5, dp.z + 26.5).length() < 4.4 and dp.y > 2.2 and dp.y < 7.8 and spd > 5.5:
 			_trick_windmill = true
 			_run_bonus_pts += 200
 			score += 200
+			landed_stunt = true
 			if sfx != null: sfx.play_stunt()
 			stunt_triggered.emit("WINDMILL SLALOM", "+200 STYLE", Color(1.0, 0.56, 0.92))
+		if landed_stunt and _stunt_chatter_cd <= 0.0:
+			current_quote = STUNT_REACT_QUOTES[randi() % STUNT_REACT_QUOTES.size()]
+			_stunt_chatter_cd = 4.5
 
 	# Check mud puddle hazard on any falling item
 	for it in items:
@@ -203,14 +249,24 @@ func _physics_process(delta: float) -> void:
 			if d_mud < mud_puddle_radius:
 				it.ruin_in_mud()
 
-	# Occupant panic climb
-	var panic_rate := minf(2.0, 0.85 + float(round_num - 1) * 0.14)
+	# Occupant panic climb & live mid-run intercom escalations
+	var panic_rate: float = minf(2.0, 0.85 + float(round_num - 1) * 0.14)
 	panic_pct = minf(100.0, panic_pct + panic_rate * delta)
 	outhouse.panic_level = panic_pct
+	if _panic_stage == 0 and panic_pct >= 45.0:
+		_panic_stage = 1
+		_push_radio_chatter(PANIC_45_QUOTES)
+	elif _panic_stage == 1 and panic_pct >= 75.0:
+		_panic_stage = 2
+		_push_radio_chatter(PANIC_75_QUOTES)
+	elif _panic_stage == 2 and panic_pct >= 90.0:
+		_panic_stage = 3
+		_push_radio_chatter(PANIC_90_QUOTES)
 	if panic_pct >= 100.0:
 		toast_requested.emit("OCCUPANT PANICKED! Resetting request — hustle!", true)
 		streak = 1
 		panic_pct = 15.0
+		_panic_stage = 0
 
 	# Emit HUD snapshot
 	var weather_names := ["GOLDEN HR", "RAINSTORM", "NIGHT RUN"]
@@ -241,6 +297,13 @@ func _physics_process(delta: float) -> void:
 		"target_pos": (Vector3(0.0, 1.9, -38.5) if drone.carried_item != null else current_req.global_position)
 	})
 
+func _push_radio_chatter(pool: Array[String]) -> void:
+	if pool.is_empty():
+		return
+	current_quote = pool[randi() % pool.size()]
+	if sfx != null:
+		sfx.play_radio_squelch()
+
 func _pick_next_request() -> void:
 	if items.is_empty():
 		return
@@ -249,6 +312,7 @@ func _pick_next_request() -> void:
 	else:
 		current_req = items[randi() % items.size()]
 	panic_pct = 8.0
+	_panic_stage = 0
 	var quotes: Array = REQUEST_QUOTES.get(current_req.item_id, ["\"Need supplies out here ASAP!\""])
 	current_quote = quotes[randi() % quotes.size()]
 	toast_requested.emit("OUTHOUSE ALERT #%d: %s needed!" % [round_num, current_req.display_name], false)
@@ -275,6 +339,8 @@ func _on_payload_delivered(item: PayloadItem, is_skill_shot: bool) -> void:
 			hud.refresh_upgrade_panel(upgrades, score, true)
 	if sfx != null:
 		sfx.play_delivery(is_skill_shot)
+	if outhouse != null:
+		outhouse.flash_delivery_lantern(is_skill_shot)
 	var wb := get_node_or_null("../HomesteadWorldBuilder") as HomesteadWorldBuilder
 	if wb != null:
 		wb.spawn_delivery_burst(is_skill_shot)
@@ -283,6 +349,7 @@ func _on_payload_delivered(item: PayloadItem, is_skill_shot: bool) -> void:
 	var rec_tag: String = " · NEW RECORD!" if is_new_rec else ""
 	if is_skill_shot:
 		stunt_triggered.emit("RANK %s [%s] · CRESCENT BULLSEYE 2x" % [grade, medal], "%.1fs%s  +%d PTS" % [_run_timer, rec_tag, pts], Color(1.0, 0.84, 0.22))
+		toast_requested.emit(BULLSEYE_PRAISE[randi() % BULLSEYE_PRAISE.size()], false)
 	else:
 		stunt_triggered.emit("RANK %s [%s] · %s DELIVERED" % [grade, medal, item.display_name.to_upper()], "%.1fs%s  +%d PTS" % [_run_timer, rec_tag, pts], Color(0.35, 1.0, 0.68))
 
@@ -294,6 +361,7 @@ func _on_payload_delivered(item: PayloadItem, is_skill_shot: bool) -> void:
 
 func _on_item_ruined(_item: PayloadItem, reason: String) -> void:
 	streak = 1
+	current_quote = MUD_RUIN_QUOTES[randi() % MUD_RUIN_QUOTES.size()]
 	if sfx != null: sfx.play_alert()
 	toast_requested.emit(reason, true)
 

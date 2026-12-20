@@ -1,7 +1,7 @@
 # Godot 4+ caches & exports
 .godot/
 .import/
-export_presets.cfg
+dist/
 *.translation
 
 # macOS & Python
