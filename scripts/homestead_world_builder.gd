@@ -292,54 +292,56 @@ func _build_porch_cabin_and_shed(wood_mat: StandardMaterial3D, tin_mat: Standard
 	dark_trim.albedo_color = Color(0.16, 0.11, 0.08)
 	dark_trim.roughness = 0.88
 
-	# Porch deck + steps down to dirt trail
-	var deck := MeshInstance3D.new()
-	var dm := BoxMesh.new()
-	dm.size = Vector3(12.2, 0.36, 4.6)
-	deck.mesh = dm
-	deck.material_override = wood_mat
-	deck.position = Vector3(0.0, 0.18, 1.5)
-	root.add_child(deck)
+	# Studio Blender 5.3.1 hero cabin porch (with primitive fallback if .glb absent)
+	if _spawn_gltf("res://assets/models/cabin_porch.glb", root, Vector3.ZERO, 0.0, 1.0) == null:
+		# Porch deck + steps down to dirt trail
+		var deck := MeshInstance3D.new()
+		var dm := BoxMesh.new()
+		dm.size = Vector3(12.2, 0.36, 4.6)
+		deck.mesh = dm
+		deck.material_override = wood_mat
+		deck.position = Vector3(0.0, 0.18, 1.5)
+		root.add_child(deck)
 
-	for s_i in 2:
-		var step := MeshInstance3D.new()
-		var sm := BoxMesh.new()
-		sm.size = Vector3(3.2, 0.14, 0.42)
-		step.mesh = sm
-		step.material_override = wood_mat
-		step.position = Vector3(0.0, 0.22 - float(s_i) * 0.14, -0.95 - float(s_i) * 0.38)
-		root.add_child(step)
+		for s_i in 2:
+			var step := MeshInstance3D.new()
+			var sm := BoxMesh.new()
+			sm.size = Vector3(3.2, 0.14, 0.42)
+			step.mesh = sm
+			step.material_override = wood_mat
+			step.position = Vector3(0.0, 0.22 - float(s_i) * 0.14, -0.95 - float(s_i) * 0.38)
+			root.add_child(step)
 
-	# 4x4 timber porch posts & overhanging porch roof
-	for px: float in [-5.8, -2.1, 2.1, 5.8]:
-		var post := MeshInstance3D.new()
-		var pm := BoxMesh.new()
-		pm.size = Vector3(0.18, 3.4, 0.18)
-		post.mesh = pm
-		post.material_override = dark_trim
-		post.position = Vector3(px, 2.05, -0.65)
-		root.add_child(post)
+		# 4x4 timber porch posts & overhanging porch roof
+		for px: float in [-5.8, -2.1, 2.1, 5.8]:
+			var post := MeshInstance3D.new()
+			var pm := BoxMesh.new()
+			pm.size = Vector3(0.18, 3.4, 0.18)
+			post.mesh = pm
+			post.material_override = dark_trim
+			post.position = Vector3(px, 2.05, -0.65)
+			root.add_child(post)
 
-	# Porch railings on left and right of central steps
-	for side: float in [-3.95, 3.95]:
-		for ry: float in [0.65, 1.15]:
-			var rail := MeshInstance3D.new()
-			var rm := BoxMesh.new()
-			rm.size = Vector3(3.65, 0.08, 0.09)
-			rail.mesh = rm
-			rail.material_override = dark_trim
-			rail.position = Vector3(side, ry, -0.65)
-			root.add_child(rail)
+		# Porch railings on left and right of central steps
+		for side: float in [-3.95, 3.95]:
+			for ry: float in [0.65, 1.15]:
+				var rail := MeshInstance3D.new()
+				var rm := BoxMesh.new()
+				rm.size = Vector3(3.65, 0.08, 0.09)
+				rail.mesh = rm
+				rail.material_override = dark_trim
+				rail.position = Vector3(side, ry, -0.65)
+				root.add_child(rail)
 
-	# Porch roof beam & slanted corrugated awning
-	var awning := MeshInstance3D.new()
-	var am := BoxMesh.new()
-	am.size = Vector3(12.8, 0.14, 5.2)
-	awning.mesh = am
-	awning.material_override = tin_mat
-	awning.position = Vector3(0.0, 3.88, 1.35)
-	awning.rotation.x = 0.16
-	root.add_child(awning)
+		# Porch roof beam & slanted corrugated awning
+		var awning := MeshInstance3D.new()
+		var am := BoxMesh.new()
+		am.size = Vector3(12.8, 0.14, 5.2)
+		awning.mesh = am
+		awning.material_override = tin_mat
+		awning.position = Vector3(0.0, 3.88, 1.35)
+		awning.rotation.x = 0.16
+		root.add_child(awning)
 
 	# Main cabin pitched tin roof with overhang
 	var roof := MeshInstance3D.new()
