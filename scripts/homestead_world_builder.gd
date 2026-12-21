@@ -796,16 +796,18 @@ func _build_homestead_windsock(wood_mat: StandardMaterial3D) -> void:
 	for seg_i: int in 5:
 		var seg_p := Node3D.new()
 		seg_p.position = Vector3(0.0, 0.0, 0.34 if seg_i > 0 else 0.14)
-		var mi := MeshInstance3D.new()
-		var cm := CylinderMesh.new()
-		cm.top_radius = 0.24 - float(seg_i) * 0.032
-		cm.bottom_radius = 0.21 - float(seg_i) * 0.032
-		cm.height = 0.36
-		mi.mesh = cm
-		mi.material_override = orange_mat if (seg_i % 2 == 0) else cream_mat
-		mi.rotation.x = PI * 0.5
-		mi.position = Vector3(0.0, 0.0, 0.18)
-		seg_p.add_child(mi)
+		var seg_scale: float = maxf(0.45, 1.0 - float(seg_i) * 0.13)
+		if _spawn_gltf("res://assets/models/homestead_windsock_cone.glb", seg_p, Vector3.ZERO, 0.0, seg_scale) == null:
+			var mi := MeshInstance3D.new()
+			var cm := CylinderMesh.new()
+			cm.top_radius = 0.24 - float(seg_i) * 0.032
+			cm.bottom_radius = 0.21 - float(seg_i) * 0.032
+			cm.height = 0.36
+			mi.mesh = cm
+			mi.material_override = orange_mat if (seg_i % 2 == 0) else cream_mat
+			mi.rotation.x = PI * 0.5
+			mi.position = Vector3(0.0, 0.0, 0.18)
+			seg_p.add_child(mi)
 		parent_seg.add_child(seg_p)
 		_windsock_segs.append(seg_p)
 		parent_seg = seg_p
