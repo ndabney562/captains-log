@@ -678,17 +678,19 @@ func _build_windmill_and_crates(wood_mat: StandardMaterial3D, tin_mat: StandardM
 	wm.position = Vector3(wx, wy, wz)
 	add_child(wm)
 
-	# 4 angled timber lattice legs
-	for leg_i in 4:
-		var ang: float = float(leg_i) * (PI * 0.5) + PI * 0.25
-		var leg := MeshInstance3D.new()
-		var lm := BoxMesh.new()
-		lm.size = Vector3(0.16, 6.4, 0.16)
-		leg.mesh = lm
-		leg.material_override = wood_mat
-		leg.position = Vector3(cos(ang) * 0.65, 3.1, sin(ang) * 0.65)
-		leg.rotation = Vector3(-sin(ang) * 0.14, 0.0, cos(ang) * 0.14)
-		wm.add_child(leg)
+	# Studio Blender 5.3.1 hero windmill tower (with primitive fallback if .glb absent)
+	if _spawn_gltf("res://assets/models/homestead_windmill.glb", wm, Vector3.ZERO, 0.0, 1.0) == null:
+		# 4 angled timber lattice legs
+		for leg_i in 4:
+			var ang: float = float(leg_i) * (PI * 0.5) + PI * 0.25
+			var leg := MeshInstance3D.new()
+			var lm := BoxMesh.new()
+			lm.size = Vector3(0.16, 6.4, 0.16)
+			leg.mesh = lm
+			leg.material_override = wood_mat
+			leg.position = Vector3(cos(ang) * 0.65, 3.1, sin(ang) * 0.65)
+			leg.rotation = Vector3(-sin(ang) * 0.14, 0.0, cos(ang) * 0.14)
+			wm.add_child(leg)
 
 	# Tower collision body
 	var tbody := StaticBody3D.new()
@@ -700,30 +702,31 @@ func _build_windmill_and_crates(wood_mat: StandardMaterial3D, tin_mat: StandardM
 	tbody.add_child(tcol)
 	wm.add_child(tbody)
 
-	# Spinning 4-blade rotor hub facing the flight corridor
+	# Spinning rotor hub facing the flight corridor (Blender 5.3.1 hero rotor with primitive fallback)
 	_windmill_hub = Node3D.new()
 	_windmill_hub.position = Vector3(-0.35, 5.8, 0.0)
 	_windmill_hub.rotation.y = PI * 0.5
 	wm.add_child(_windmill_hub)
 
-	var hub_cap := MeshInstance3D.new()
-	var hcm := CylinderMesh.new()
-	hcm.top_radius = 0.22; hcm.bottom_radius = 0.22; hcm.height = 0.45
-	hub_cap.mesh = hcm; hub_cap.material_override = tin_mat
-	hub_cap.rotation.x = PI * 0.5
-	_windmill_hub.add_child(hub_cap)
+	if _spawn_gltf("res://assets/models/homestead_windmill_rotor.glb", _windmill_hub, Vector3.ZERO, 0.0, 1.0) == null:
+		var hub_cap := MeshInstance3D.new()
+		var hcm := CylinderMesh.new()
+		hcm.top_radius = 0.22; hcm.bottom_radius = 0.22; hcm.height = 0.45
+		hub_cap.mesh = hcm; hub_cap.material_override = tin_mat
+		hub_cap.rotation.x = PI * 0.5
+		_windmill_hub.add_child(hub_cap)
 
-	for b_i in 4:
-		var blade_p := Node3D.new()
-		blade_p.rotation.z = float(b_i) * (PI * 0.5)
-		var blade := MeshInstance3D.new()
-		var bm := BoxMesh.new()
-		bm.size = Vector3(0.36, 2.2, 0.04)
-		blade.mesh = bm; blade.material_override = tin_mat
-		blade.position = Vector3(0.0, 1.25, 0.14)
-		blade.rotation.y = 0.22
-		blade_p.add_child(blade)
-		_windmill_hub.add_child(blade_p)
+		for b_i in 4:
+			var blade_p := Node3D.new()
+			blade_p.rotation.z = float(b_i) * (PI * 0.5)
+			var blade := MeshInstance3D.new()
+			var bm := BoxMesh.new()
+			bm.size = Vector3(0.36, 2.2, 0.04)
+			blade.mesh = bm; blade.material_override = tin_mat
+			blade.position = Vector3(0.0, 1.25, 0.14)
+			blade.rotation.y = 0.22
+			blade_p.add_child(blade)
+			_windmill_hub.add_child(blade_p)
 
 	# Knockable backyard physics crate pyramid (6 RigidBody3D crates)
 	var crate_root := Node3D.new()
