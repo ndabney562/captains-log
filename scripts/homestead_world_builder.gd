@@ -404,34 +404,35 @@ func _build_porch_cabin_and_shed(wood_mat: StandardMaterial3D, tin_mat: Standard
 	win_mat.emission = Color(1.0, 0.64, 0.24)
 	win_mat.emission_energy_multiplier = 2.2
 	for wx: float in [-3.5, 3.5]:
-		var frame := MeshInstance3D.new()
-		var fm := BoxMesh.new()
-		fm.size = Vector3(2.05, 1.75, 0.16)
-		frame.mesh = fm
-		frame.material_override = dark_trim
-		frame.position = Vector3(wx, 2.55, 3.66)
-		root.add_child(frame)
+		if _spawn_gltf("res://assets/models/homestead_cabin_window.glb", root, Vector3(wx, 2.55, 3.66), 0.0, 1.0) == null:
+			var frame := MeshInstance3D.new()
+			var fm := BoxMesh.new()
+			fm.size = Vector3(2.05, 1.75, 0.16)
+			frame.mesh = fm
+			frame.material_override = dark_trim
+			frame.position = Vector3(wx, 2.55, 3.66)
+			root.add_child(frame)
 
-		var glass := MeshInstance3D.new()
-		var gm := BoxMesh.new()
-		gm.size = Vector3(1.82, 1.52, 0.18)
-		glass.mesh = gm
-		glass.material_override = win_mat
-		glass.position = Vector3(wx, 2.55, 3.67)
-		root.add_child(glass)
+			var glass := MeshInstance3D.new()
+			var gm := BoxMesh.new()
+			gm.size = Vector3(1.82, 1.52, 0.18)
+			glass.mesh = gm
+			glass.material_override = win_mat
+			glass.position = Vector3(wx, 2.55, 3.67)
+			root.add_child(glass)
 
-		# Window mullions (cross bars)
-		var vbar := MeshInstance3D.new()
-		var vbm := BoxMesh.new(); vbm.size = Vector3(0.07, 1.55, 0.22)
-		vbar.mesh = vbm; vbar.material_override = dark_trim
-		vbar.position = Vector3(wx, 2.55, 3.68)
-		root.add_child(vbar)
+			# Window mullions (cross bars)
+			var vbar := MeshInstance3D.new()
+			var vbm := BoxMesh.new(); vbm.size = Vector3(0.07, 1.55, 0.22)
+			vbar.mesh = vbm; vbar.material_override = dark_trim
+			vbar.position = Vector3(wx, 2.55, 3.68)
+			root.add_child(vbar)
 
-		var hbar := MeshInstance3D.new()
-		var hbm := BoxMesh.new(); hbm.size = Vector3(1.85, 0.07, 0.22)
-		hbar.mesh = hbm; hbar.material_override = dark_trim
-		hbar.position = Vector3(wx, 2.55, 3.68)
-		root.add_child(hbar)
+			var hbar := MeshInstance3D.new()
+			var hbm := BoxMesh.new(); hbm.size = Vector3(1.85, 0.07, 0.22)
+			hbar.mesh = hbm; hbar.material_override = dark_trim
+			hbar.position = Vector3(wx, 2.55, 3.68)
+			root.add_child(hbar)
 
 	# Replace greybox supply table mesh with Poly Haven WoodenTable_03 photogrammetry table
 	var tbl_mesh := get_node_or_null("../SupplyTable/TableMesh") as Node3D
