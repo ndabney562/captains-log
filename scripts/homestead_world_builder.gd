@@ -1041,32 +1041,35 @@ func _build_living_sky_and_atmosphere() -> void:
 	tail_russet.albedo_color = Color(0.56, 0.22, 0.12)
 	tail_russet.roughness = 0.85
 
-	var body := MeshInstance3D.new()
-	var bm := CapsuleMesh.new(); bm.radius = 0.13; bm.height = 0.72
-	body.mesh = bm; body.material_override = feather_dark
-	body.rotation.x = PI * 0.5
-	_hawk_root.add_child(body)
+	if _spawn_gltf("res://assets/models/valley_hawk_body.glb", _hawk_root, Vector3.ZERO, 0.0, 1.0) == null:
+		var body := MeshInstance3D.new()
+		var bm := CapsuleMesh.new(); bm.radius = 0.13; bm.height = 0.72
+		body.mesh = bm; body.material_override = feather_dark
+		body.rotation.x = PI * 0.5
+		_hawk_root.add_child(body)
 
-	var tail := MeshInstance3D.new()
-	var tm := BoxMesh.new(); tm.size = Vector3(0.32, 0.03, 0.34)
-	tail.mesh = tm; tail.material_override = tail_russet
-	tail.position = Vector3(0.0, 0.0, 0.45)
-	_hawk_root.add_child(tail)
+		var tail := MeshInstance3D.new()
+		var tm := BoxMesh.new(); tm.size = Vector3(0.32, 0.03, 0.34)
+		tail.mesh = tm; tail.material_override = tail_russet
+		tail.position = Vector3(0.0, 0.0, 0.45)
+		_hawk_root.add_child(tail)
 
 	_hawk_wing_l = Node3D.new(); _hawk_wing_l.position = Vector3(-0.08, 0.02, -0.05)
-	var wl := MeshInstance3D.new()
-	var wlm := BoxMesh.new(); wlm.size = Vector3(0.92, 0.035, 0.34)
-	wl.mesh = wlm; wl.material_override = feather_dark
-	wl.position = Vector3(-0.46, 0.0, 0.0)
-	_hawk_wing_l.add_child(wl)
+	if _spawn_gltf("res://assets/models/valley_hawk_wing_l.glb", _hawk_wing_l, Vector3.ZERO, 0.0, 1.0) == null:
+		var wl := MeshInstance3D.new()
+		var wlm := BoxMesh.new(); wlm.size = Vector3(0.92, 0.035, 0.34)
+		wl.mesh = wlm; wl.material_override = feather_dark
+		wl.position = Vector3(-0.46, 0.0, 0.0)
+		_hawk_wing_l.add_child(wl)
 	_hawk_root.add_child(_hawk_wing_l)
 
 	_hawk_wing_r = Node3D.new(); _hawk_wing_r.position = Vector3(0.08, 0.02, -0.05)
-	var wr := MeshInstance3D.new()
-	var wrm := BoxMesh.new(); wrm.size = Vector3(0.92, 0.035, 0.34)
-	wr.mesh = wrm; wr.material_override = feather_dark
-	wr.position = Vector3(0.46, 0.0, 0.0)
-	_hawk_wing_r.add_child(wr)
+	if _spawn_gltf("res://assets/models/valley_hawk_wing_r.glb", _hawk_wing_r, Vector3.ZERO, 0.0, 1.0) == null:
+		var wr := MeshInstance3D.new()
+		var wrm := BoxMesh.new(); wrm.size = Vector3(0.92, 0.035, 0.34)
+		wr.mesh = wrm; wr.material_override = feather_dark
+		wr.position = Vector3(0.46, 0.0, 0.0)
+		_hawk_wing_r.add_child(wr)
 	_hawk_root.add_child(_hawk_wing_r)
 
 	# Night Run glowing fireflies drifting over the ferns & dirt trail
