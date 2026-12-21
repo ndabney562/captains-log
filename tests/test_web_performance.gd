@@ -39,8 +39,27 @@ func _init() -> void:
 	var hum := DroneAudioSynth.make_loop(DroneAudioSynth.motor_samples())
 	check(hum.loop_mode == AudioStreamWAV.LOOP_FORWARD and hum.data.size() == hum.loop_end * 2, "motor hum is a looping sample")
 	check(OuthouseSpatialAudio.knock_samples().size() > 1000, "door knock is rendered up front")
-	for path: String in ["res://scripts/drone_audio.gd", "res://scripts/outhouse_audio.gd"]:
-		check(not ("Generator.new" in FileAccess.get_file_as_string(path)), "%s does not synthesise per frame" % path.get_file())
+	var synth := DroneAudioSynth.new()
+	synth._ready()
+	check(synth.stream is AudioStreamWAV and (synth.get_node("PropWash") as AudioStreamPlayer).stream is AudioStreamWAV, "drone plays samples, not a generator")
+	synth.free()
+	var knock := OuthouseSpatialAudio.new()
+	knock._ready()
+	check(knock.stream is AudioStreamWAV, "door knock plays a sample, not a generator")
+	knock.free()
+
+	# Merging must refuse scenes that would lose something
+	for extra: Node in [Marker3D.new(), StaticBody3D.new(), OmniLight3D.new(), AnimationPlayer.new(), null]:
+		var scene := Node3D.new()
+		var part := MeshInstance3D.new()
+		part.mesh = BoxMesh.new()
+		scene.add_child(part)
+		if extra != null:
+			scene.add_child(extra)
+		check((MeshMerger.merge_tree(scene) == null) == (extra != null), "merge %s" % ("keeps a scene with %s" % extra.get_class() if extra != null else "accepts plain meshes"))
+		part.visible = false
+		check(MeshMerger.merge_tree(scene) == null, "a hidden part is never merged in")
+		scene.free()
 
 	print("Web performance: %d passed, %d failed" % [_passed, _failed])
 	quit(1 if _failed > 0 else 0)
