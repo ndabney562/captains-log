@@ -138,6 +138,8 @@ def main():
         # keep the original materials, textures and images exactly; only geometry changes
         old = json.load(open(gltf)); new = json.load(open(os.path.join(tmp, f"{name}_1k.gltf")))
         names = {m["name"]: i for i, m in enumerate(old["materials"])}
+        missing = [m["name"] for m in new["materials"] if m["name"] not in names]
+        assert not missing, f"{name}: materials not in the original file: {missing}"
         remap = {i: names[m["name"]] for i, m in enumerate(new["materials"])}
         for mesh in new["meshes"]:
             for prim in mesh["primitives"]:
