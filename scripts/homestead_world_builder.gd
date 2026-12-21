@@ -773,12 +773,13 @@ func _build_homestead_windsock(wood_mat: StandardMaterial3D) -> void:
 	ws.position = Vector3(wx, wy, wz)
 	add_child(ws)
 
-	var pole := MeshInstance3D.new()
-	var pm := CylinderMesh.new()
-	pm.top_radius = 0.045; pm.bottom_radius = 0.065; pm.height = 4.2
-	pole.mesh = pm; pole.material_override = wood_mat
-	pole.position = Vector3(0.0, 2.05, 0.0)
-	ws.add_child(pole)
+	if _spawn_gltf("res://assets/models/homestead_windsock_pole.glb", ws, Vector3.ZERO, 0.0, 1.0) == null:
+		var pole := MeshInstance3D.new()
+		var pm := CylinderMesh.new()
+		pm.top_radius = 0.045; pm.bottom_radius = 0.065; pm.height = 4.2
+		pole.mesh = pm; pole.material_override = wood_mat
+		pole.position = Vector3(0.0, 2.05, 0.0)
+		ws.add_child(pole)
 
 	_windsock_pivot = Node3D.new()
 	_windsock_pivot.position = Vector3(0.0, 4.05, 0.0)
