@@ -969,10 +969,12 @@ func _build_inlaw_bbq_party(wood_mat: StandardMaterial3D) -> void:
 			bulb.position = p; bbq.add_child(bulb)
 	for side_p: Vector3 in [Vector3(6.2, 0.0, -12.5), Vector3(-6.2, 0.0, -12.5)]:
 		var py: float = get_terrain_height(side_p.x, side_p.z)
-		var sp := MeshInstance3D.new()
-		var spm2 := CylinderMesh.new(); spm2.top_radius = 0.06; spm2.bottom_radius = 0.07; spm2.height = 3.5
-		sp.mesh = spm2; sp.material_override = wood_mat
-		sp.position = Vector3(side_p.x, py + 1.7, side_p.z); bbq.add_child(sp)
+		var post_yaw: float = PI if side_p.x > 0.0 else 0.0
+		if _spawn_gltf("res://assets/models/bbq_string_light_post.glb", bbq, Vector3(side_p.x, py, side_p.z), post_yaw, 1.0) == null:
+			var sp := MeshInstance3D.new()
+			var spm2 := CylinderMesh.new(); spm2.top_radius = 0.06; spm2.bottom_radius = 0.07; spm2.height = 3.5
+			sp.mesh = spm2; sp.material_override = wood_mat
+			sp.position = Vector3(side_p.x, py + 1.7, side_p.z); bbq.add_child(sp)
 
 	# 4. Three Physics-Knockable Prized Lawn Gnomes
 	var gnome_spots: Array[Vector2] = [Vector2(-3.8, -11.5), Vector2(3.6, -21.5), Vector2(-3.5, -31.5)]
