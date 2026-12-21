@@ -544,21 +544,22 @@ func _build_split_rail_fence(wood_mat: StandardMaterial3D) -> void:
 		var seg_len: float = seg.y - seg.x
 		var cx: float = (seg.x + seg.y) * 0.5
 		var mid_y: float = get_terrain_height(cx, -29.0)
-		for ry: float in [0.55, 1.05]:
-			var rail := MeshInstance3D.new()
-			var bm := BoxMesh.new(); bm.size = Vector3(seg_len, 0.10, 0.09)
-			rail.mesh = bm; rail.material_override = wood_mat
-			rail.position = Vector3(cx, mid_y + ry, -29.0)
-			froot.add_child(rail)
-		var px: float = seg.x
-		while px <= seg.y + 0.01:
-			var gy: float = get_terrain_height(px, -29.0)
-			var post := MeshInstance3D.new()
-			var pm := BoxMesh.new(); pm.size = Vector3(0.14, 1.38, 0.14)
-			post.mesh = pm; post.material_override = wood_mat
-			post.position = Vector3(px, gy + 0.65, -29.0)
-			froot.add_child(post)
-			px += 2.5
+		if _spawn_gltf("res://assets/models/homestead_split_rail_fence.glb", froot, Vector3(cx, mid_y, -29.0), 0.0, 1.0) == null:
+			for ry: float in [0.55, 1.05]:
+				var rail := MeshInstance3D.new()
+				var bm := BoxMesh.new(); bm.size = Vector3(seg_len, 0.10, 0.09)
+				rail.mesh = bm; rail.material_override = wood_mat
+				rail.position = Vector3(cx, mid_y + ry, -29.0)
+				froot.add_child(rail)
+			var px: float = seg.x
+			while px <= seg.y + 0.01:
+				var gy: float = get_terrain_height(px, -29.0)
+				var post := MeshInstance3D.new()
+				var pm := BoxMesh.new(); pm.size = Vector3(0.14, 1.38, 0.14)
+				post.mesh = pm; post.material_override = wood_mat
+				post.position = Vector3(px, gy + 0.65, -29.0)
+				froot.add_child(post)
+				px += 2.5
 
 func _build_photogrammetry_env() -> void:
 	var env_root := Node3D.new()
