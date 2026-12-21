@@ -117,7 +117,8 @@ func _ready() -> void:
 	_build_tp_ribbon()
 	is_mobile_device = OS.has_feature("mobile") or OS.has_feature("ios") or OS.has_feature("android") or OS.has_feature("web_ios") or OS.has_feature("web_android")
 	_apply_camera_mode()
-	if not is_mobile_device:
+	# Browsers reject pointer lock without a click; the first click in _unhandled_input or the menu takes it.
+	if not is_mobile_device and not OS.has_feature("web"):
 		_set_mouse_capture(true)
 	_touch_hud = MobileTouchHud.new()
 	_touch_hud.name = "MobileTouchHud"
@@ -128,6 +129,12 @@ func _curve_input(v: float) -> float:
 	if absf(v) < 0.04:
 		return 0.0
 	return signf(v) * pow(clampf(absf(v), 0.0, 1.0), 1.45)
+
+## A light left visible at zero energy still renders its shadow map, so hide it when it is off.
+func _apply_spotlight() -> void:
+	spotlight.visible = spotlight_on
+	spotlight.light_energy = 8.5 if spotlight_on else 0.0
+	spotlight.shadow_enabled = not HomesteadWorldBuilder.is_light_renderer()
 
 func _build_studio_drone_rig() -> void:
 	var old_body := visual_rig.get_node_or_null("BodyMesh") as Node3D
@@ -410,7 +417,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			return
 		elif jb.button_index == JOY_BUTTON_RIGHT_SHOULDER:
 			spotlight_on = not spotlight_on
-			spotlight.light_energy = 8.5 if spotlight_on else 0.0
+			_apply_spotlight()
 			return
 
 	if event.is_action_pressed("toggle_flight_mode"):
@@ -421,7 +428,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		cycle_camera_mode()
 	elif event.is_action_pressed("toggle_spotlight"):
 		spotlight_on = not spotlight_on
-		spotlight.light_energy = 8.5 if spotlight_on else 0.0
+		_apply_spotlight()
 	elif event.is_action_pressed("toggle_nvg"):
 		nvg_on = not nvg_on
 		_update_optics_shader(0.0)

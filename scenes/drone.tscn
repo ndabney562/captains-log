@@ -55,6 +55,7 @@ far = 350.0
 [node name="NoseSpotlight" type="SpotLight3D" parent="GimbalPivot" unique_id=333659989]
 light_color = Color(1, 0.96, 0.86, 1)
 light_energy = 0.0
+visible = false
 shadow_enabled = true
 spot_range = 56.0
 spot_angle = 36.0
