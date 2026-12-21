@@ -748,9 +748,10 @@ func _build_windmill_and_crates(wood_mat: StandardMaterial3D, tin_mat: StandardM
 		var rb := RigidBody3D.new()
 		rb.mass = 1.4
 		rb.position = Vector3(cx0 + off.x, cy0 + off.y, cz0 + off.z)
-		var mi := MeshInstance3D.new()
-		mi.mesh = cmesh; mi.material_override = wood_mat
-		rb.add_child(mi)
+		if _spawn_gltf("res://assets/models/homestead_crate.glb", rb, Vector3.ZERO, 0.0, 1.0) == null:
+			var mi := MeshInstance3D.new()
+			mi.mesh = cmesh; mi.material_override = wood_mat
+			rb.add_child(mi)
 		var col := CollisionShape3D.new()
 		col.shape = cshape
 		rb.add_child(col)
