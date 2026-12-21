@@ -887,23 +887,24 @@ func _build_inlaw_bbq_party(wood_mat: StandardMaterial3D) -> void:
 	var gx: float = 5.4; var gz: float = -14.2
 	var gy: float = get_terrain_height(gx, gz)
 	_grill_pos = Vector3(gx, gy + 1.0, gz)
-	var barrel := MeshInstance3D.new()
-	var bm := CylinderMesh.new(); bm.top_radius = 0.42; bm.bottom_radius = 0.42; bm.height = 1.25
-	barrel.mesh = bm; barrel.material_override = iron_mat
-	barrel.position = Vector3(gx, gy + 0.96, gz); barrel.rotation.z = PI * 0.5
-	bbq.add_child(barrel)
-	var coals := MeshInstance3D.new()
-	var cm := BoxMesh.new(); cm.size = Vector3(1.05, 0.08, 0.55)
-	coals.mesh = cm; coals.material_override = coal_mat
-	coals.position = Vector3(gx, gy + 1.22, gz)
-	bbq.add_child(coals)
-	for lx: float in [-0.45, 0.45]:
-		for lz: float in [-0.26, 0.26]:
-			var leg := MeshInstance3D.new()
-			var lm := CylinderMesh.new(); lm.top_radius = 0.03; lm.bottom_radius = 0.03; lm.height = 0.95
-			leg.mesh = lm; leg.material_override = iron_mat
-			leg.position = Vector3(gx + lx, gy + 0.48, gz + lz)
-			bbq.add_child(leg)
+	if _spawn_gltf("res://assets/models/bbq_grill.glb", bbq, Vector3(gx, gy, gz), 0.15, 1.0) == null:
+		var barrel := MeshInstance3D.new()
+		var bm := CylinderMesh.new(); bm.top_radius = 0.42; bm.bottom_radius = 0.42; bm.height = 1.25
+		barrel.mesh = bm; barrel.material_override = iron_mat
+		barrel.position = Vector3(gx, gy + 0.96, gz); barrel.rotation.z = PI * 0.5
+		bbq.add_child(barrel)
+		var coals := MeshInstance3D.new()
+		var cm := BoxMesh.new(); cm.size = Vector3(1.05, 0.08, 0.55)
+		coals.mesh = cm; coals.material_override = coal_mat
+		coals.position = Vector3(gx, gy + 1.22, gz)
+		bbq.add_child(coals)
+		for lx: float in [-0.45, 0.45]:
+			for lz: float in [-0.26, 0.26]:
+				var leg := MeshInstance3D.new()
+				var lm := CylinderMesh.new(); lm.top_radius = 0.03; lm.bottom_radius = 0.03; lm.height = 0.95
+				leg.mesh = lm; leg.material_override = iron_mat
+				leg.position = Vector3(gx + lx, gy + 0.48, gz + lz)
+				bbq.add_child(leg)
 	var bbq_smoke := GPUParticles3D.new()
 	bbq_smoke.amount = 36; bbq_smoke.lifetime = 2.8
 	bbq_smoke.position = Vector3(gx, gy + 1.38, gz)
@@ -921,21 +922,23 @@ func _build_inlaw_bbq_party(wood_mat: StandardMaterial3D) -> void:
 
 	# 2. Checkered Catering Picnic Table & Cooler
 	var tx: float = 5.6; var tz: float = -10.4; var ty: float = get_terrain_height(tx, tz)
-	var tabletop := MeshInstance3D.new()
-	var ttm := BoxMesh.new(); ttm.size = Vector3(2.2, 0.14, 1.1)
-	tabletop.mesh = ttm; tabletop.material_override = red_mat
-	tabletop.position = Vector3(tx, ty + 0.82, tz)
-	bbq.add_child(tabletop)
-	var stripe := MeshInstance3D.new()
-	var stm := BoxMesh.new(); stm.size = Vector3(2.22, 0.15, 0.34)
-	stripe.mesh = stm; stripe.material_override = white_mat
-	stripe.position = Vector3(tx, ty + 0.82, tz)
-	bbq.add_child(stripe)
-	var cooler := MeshInstance3D.new()
-	var clm := BoxMesh.new(); clm.size = Vector3(0.68, 0.45, 0.44)
-	cooler.mesh = clm; cooler.material_override = blue_mat
-	cooler.position = Vector3(tx - 0.55, ty + 1.12, tz)
-	bbq.add_child(cooler)
+	if _spawn_gltf("res://assets/models/bbq_picnic_table.glb", bbq, Vector3(tx, ty, tz), 0.0, 1.0) == null:
+		var tabletop := MeshInstance3D.new()
+		var ttm := BoxMesh.new(); ttm.size = Vector3(2.2, 0.14, 1.1)
+		tabletop.mesh = ttm; tabletop.material_override = red_mat
+		tabletop.position = Vector3(tx, ty + 0.82, tz)
+		bbq.add_child(tabletop)
+		var stripe := MeshInstance3D.new()
+		var stm := BoxMesh.new(); stm.size = Vector3(2.22, 0.15, 0.34)
+		stripe.mesh = stm; stripe.material_override = white_mat
+		stripe.position = Vector3(tx, ty + 0.82, tz)
+		bbq.add_child(stripe)
+	if _spawn_gltf("res://assets/models/bbq_cooler.glb", bbq, Vector3(tx - 0.55, ty + 0.82, tz), 0.12, 1.0) == null:
+		var cooler := MeshInstance3D.new()
+		var clm := BoxMesh.new(); clm.size = Vector3(0.68, 0.45, 0.44)
+		cooler.mesh = clm; cooler.material_override = blue_mat
+		cooler.position = Vector3(tx - 0.55, ty + 1.12, tz)
+		bbq.add_child(cooler)
 
 	# 3. Festive Warm Backyard String Lights along the Party Corridor
 	var bulb_mat := StandardMaterial3D.new()
@@ -967,18 +970,19 @@ func _build_inlaw_bbq_party(wood_mat: StandardMaterial3D) -> void:
 		var gcol := CollisionShape3D.new()
 		var gsh := CapsuleShape3D.new(); gsh.radius = 0.22; gsh.height = 0.78
 		gcol.shape = gsh; grb.add_child(gcol)
-		var coat := MeshInstance3D.new()
-		var gcm := CylinderMesh.new(); gcm.top_radius = 0.16; gcm.bottom_radius = 0.21; gcm.height = 0.42
-		coat.mesh = gcm; coat.material_override = blue_mat; coat.position = Vector3(0.0, -0.14, 0.0); grb.add_child(coat)
-		var head := MeshInstance3D.new()
-		var ghm := SphereMesh.new(); ghm.radius = 0.14; ghm.height = 0.28
-		head.mesh = ghm; head.material_override = skin_mat; head.position = Vector3(0.0, 0.16, 0.0); grb.add_child(head)
-		var beard := MeshInstance3D.new()
-		var gbm := CylinderMesh.new(); gbm.top_radius = 0.0; gbm.bottom_radius = 0.12; gbm.height = 0.22
-		beard.mesh = gbm; beard.material_override = white_mat; beard.position = Vector3(0.0, 0.05, -0.11); beard.rotation.x = PI; grb.add_child(beard)
-		var hat := MeshInstance3D.new()
-		var ghat := CylinderMesh.new(); ghat.top_radius = 0.0; ghat.bottom_radius = 0.15; ghat.height = 0.34
-		hat.mesh = ghat; hat.material_override = red_mat; hat.position = Vector3(0.0, 0.40, 0.0); grb.add_child(hat)
+		if _spawn_gltf("res://assets/models/bbq_garden_gnome.glb", grb, Vector3(0.0, -0.42, 0.0), 0.0, 1.0) == null:
+			var coat := MeshInstance3D.new()
+			var gcm := CylinderMesh.new(); gcm.top_radius = 0.16; gcm.bottom_radius = 0.21; gcm.height = 0.42
+			coat.mesh = gcm; coat.material_override = blue_mat; coat.position = Vector3(0.0, -0.14, 0.0); grb.add_child(coat)
+			var head := MeshInstance3D.new()
+			var ghm := SphereMesh.new(); ghm.radius = 0.14; ghm.height = 0.28
+			head.mesh = ghm; head.material_override = skin_mat; head.position = Vector3(0.0, 0.16, 0.0); grb.add_child(head)
+			var beard := MeshInstance3D.new()
+			var gbm := CylinderMesh.new(); gbm.top_radius = 0.0; gbm.bottom_radius = 0.12; gbm.height = 0.22
+			beard.mesh = gbm; beard.material_override = white_mat; beard.position = Vector3(0.0, 0.05, -0.11); beard.rotation.x = PI; grb.add_child(beard)
+			var hat := MeshInstance3D.new()
+			var ghat := CylinderMesh.new(); ghat.top_radius = 0.0; ghat.bottom_radius = 0.15; ghat.height = 0.34
+			hat.mesh = ghat; hat.material_override = red_mat; hat.position = Vector3(0.0, 0.40, 0.0); grb.add_child(hat)
 		bbq.add_child(grb)
 		_gnomes.append(grb)
 		_gnome_bonked.append(false)
@@ -1001,12 +1005,13 @@ func _build_inlaw_bbq_party(wood_mat: StandardMaterial3D) -> void:
 
 	# 6. Family Golden Retriever ("Barnaby") Trotting Near the Porch
 	_dog_root = Node3D.new(); _dog_root.name = "BarnabyDog"
-	var dog_b := MeshInstance3D.new()
-	var dogm := BoxMesh.new(); dogm.size = Vector3(0.32, 0.28, 0.68)
-	dog_b.mesh = dogm; dog_b.material_override = gold_fur; dog_b.position = Vector3(0.0, 0.36, 0.0); _dog_root.add_child(dog_b)
-	var dog_h := MeshInstance3D.new()
-	var doghm := SphereMesh.new(); doghm.radius = 0.16; doghm.height = 0.30
-	dog_h.mesh = doghm; dog_h.material_override = gold_fur; dog_h.position = Vector3(0.0, 0.52, 0.34); _dog_root.add_child(dog_h)
+	if _spawn_gltf("res://assets/models/bbq_dog_barnaby.glb", _dog_root, Vector3.ZERO, 0.0, 1.0) == null:
+		var dog_b := MeshInstance3D.new()
+		var dogm := BoxMesh.new(); dogm.size = Vector3(0.32, 0.28, 0.68)
+		dog_b.mesh = dogm; dog_b.material_override = gold_fur; dog_b.position = Vector3(0.0, 0.36, 0.0); _dog_root.add_child(dog_b)
+		var dog_h := MeshInstance3D.new()
+		var doghm := SphereMesh.new(); doghm.radius = 0.16; doghm.height = 0.30
+		dog_h.mesh = doghm; dog_h.material_override = gold_fur; dog_h.position = Vector3(0.0, 0.52, 0.34); _dog_root.add_child(dog_h)
 	bbq.add_child(_dog_root)
 
 func _build_living_sky_and_atmosphere() -> void:

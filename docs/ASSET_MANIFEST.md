@@ -17,6 +17,11 @@ Every placeholder node in `scenes/homestead_main.tscn` is named to match the tar
 | `item_phone_charger.glb` | 1.5k | Blender | Smartphone with emissive 1%-battery red icon + rugged power bank strapped together with USB cable. |
 | `item_bug_spray.glb` | 1.5k | Blender | Pressurized aluminum aerosol canister with matte label and plastic nozzle cap. |
 | `item_coffee_mug.glb` | 1.5k | Blender | Speckled camp enamel mug with dark glossy coffee surface (`roughness = 0.08`). |
+| `bbq_grill.glb` | 3k–5k | Blender 5.3.1 (`tools/build_bbq_assets_blender.py`) | Offset barrel smoker with steel bands, glowing coals, grate bars, chimney stack, front oak shelf, temp dial, wheels. |
+| `bbq_picnic_table.glb` | 2k–4k | Blender 5.3.1 (`tools/build_bbq_assets_blender.py`) | Weathered cedar plank picnic table, A-frame legs, benches, draped red-and-cream checkered tablecloth runner. |
+| `bbq_cooler.glb` | 1k–2k | Blender 5.3.1 (`tools/build_bbq_assets_blender.py`) | Molded hard-sided blue cooler with white hinged lid, chrome front latches, rubber grip handles, drain plug. |
+| `bbq_garden_gnome.glb` | 2k–3.5k | Blender 5.3.1 (`tools/build_bbq_assets_blender.py`) | Knockable lawn gnome: black boots, cobalt tunic, brass-buckle belt, sculpted white beard, rosy nose, tilted red hat. |
+| `bbq_dog_barnaby.glb` | 2.5k–4.5k | Blender 5.3.1 (`tools/build_bbq_assets_blender.py`) | Golden retriever Barnaby: sculpted snout, floppy ears, red collar with brass ID tag, curved tail, 4 legs + paws. |
 
 ## 2. Free 4K CC0 PBR Textures & HDRIs (`assets/textures/`)
 Download free CC0 packs from **Poly Haven** (`polyhaven.com`) or **AmbientCG** (`ambientcg.com`) — zero cost, studio-grade photogrammetry:
