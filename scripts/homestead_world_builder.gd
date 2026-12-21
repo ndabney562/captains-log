@@ -443,25 +443,26 @@ func _build_porch_cabin_and_shed(wood_mat: StandardMaterial3D, tin_mat: Standard
 	_spawn_gltf("res://assets/models/env/Lantern_01/Lantern_01_1k.gltf", root, Vector3(0.95, 2.15, -38.82), -0.3, 1.15)
 
 	# Illuminated Drone Charging H-Pad
-	var pad := MeshInstance3D.new()
-	var padm := CylinderMesh.new()
-	padm.top_radius = 0.85; padm.bottom_radius = 0.92; padm.height = 0.06
-	pad.mesh = padm
-	var pmat := StandardMaterial3D.new()
-	pmat.albedo_color = Color(0.10, 0.12, 0.16); pmat.metallic = 0.72; pmat.roughness = 0.32
-	pad.material_override = pmat
-	pad.position = Vector3(0.0, 0.37, 0.8)
-	root.add_child(pad)
+	if _spawn_gltf("res://assets/models/homestead_landing_pad.glb", root, Vector3(0.0, 0.37, 0.8), 0.0, 1.0) == null:
+		var pad := MeshInstance3D.new()
+		var padm := CylinderMesh.new()
+		padm.top_radius = 0.85; padm.bottom_radius = 0.92; padm.height = 0.06
+		pad.mesh = padm
+		var pmat := StandardMaterial3D.new()
+		pmat.albedo_color = Color(0.10, 0.12, 0.16); pmat.metallic = 0.72; pmat.roughness = 0.32
+		pad.material_override = pmat
+		pad.position = Vector3(0.0, 0.37, 0.8)
+		root.add_child(pad)
 
-	var ring := MeshInstance3D.new()
-	var rtor := TorusMesh.new(); rtor.inner_radius = 0.68; rtor.outer_radius = 0.77
-	ring.mesh = rtor
-	var rmat := StandardMaterial3D.new()
-	rmat.albedo_color = Color(0.2, 1.0, 0.65)
-	rmat.emission_enabled = true; rmat.emission = Color(0.2, 1.0, 0.65); rmat.emission_energy_multiplier = 2.0
-	ring.material_override = rmat
-	ring.position = Vector3(0.0, 0.41, 0.8)
-	root.add_child(ring)
+		var ring := MeshInstance3D.new()
+		var rtor := TorusMesh.new(); rtor.inner_radius = 0.68; rtor.outer_radius = 0.77
+		ring.mesh = rtor
+		var rmat := StandardMaterial3D.new()
+		rmat.albedo_color = Color(0.2, 1.0, 0.65)
+		rmat.emission_enabled = true; rmat.emission = Color(0.2, 1.0, 0.65); rmat.emission_energy_multiplier = 2.0
+		ring.material_override = rmat
+		ring.position = Vector3(0.0, 0.41, 0.8)
+		root.add_child(ring)
 
 	# Studio Blender 5.3.1 hero Metal Shed (hides legacy ShedMesh when loaded, with primitive fallback)
 	var shed_mesh := get_node_or_null("../MetalShed/ShedMesh") as Node3D
