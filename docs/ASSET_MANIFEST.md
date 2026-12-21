@@ -22,6 +22,7 @@ Every placeholder node in `scenes/homestead_main.tscn` is named to match the tar
 | `bbq_cooler.glb` | 1k–2k | Blender 5.3.1 (`tools/build_bbq_assets_blender.py`) | Molded hard-sided blue cooler with white hinged lid, chrome front latches, rubber grip handles, drain plug. |
 | `bbq_garden_gnome.glb` | 2k–3.5k | Blender 5.3.1 (`tools/build_bbq_assets_blender.py`) | Knockable lawn gnome: black boots, cobalt tunic, brass-buckle belt, sculpted white beard, rosy nose, tilted red hat. |
 | `bbq_dog_barnaby.glb` | 2.5k–4.5k | Blender 5.3.1 (`tools/build_bbq_assets_blender.py`) | Golden retriever Barnaby: sculpted snout, floppy ears, red collar with brass ID tag, curved tail, 4 legs + paws. |
+| `bbq_big_dave.glb` | 3k–5k | Blender 5.3.1 (`tools/build_big_dave_blender.py`) | Father-in-law Big Dave: red/gold Hawaiian BBQ shirt, white apron with pocket/ties, khaki shorts, white sneakers, navy cap, sunglasses, mustache, steel grilling tongs. |
 
 ## 2. Free 4K CC0 PBR Textures & HDRIs (`assets/textures/`)
 Download free CC0 packs from **Poly Haven** (`polyhaven.com`) or **AmbientCG** (`ambientcg.com`) — zero cost, studio-grade photogrammetry:

@@ -989,18 +989,19 @@ func _build_inlaw_bbq_party(wood_mat: StandardMaterial3D) -> void:
 
 	# 5. Patrolling Father-in-Law ("Big Dave") in Hawaiian BBQ Shirt & White Apron
 	_dad_root = Node3D.new(); _dad_root.name = "BigDaveInLaw"
-	var d_torso := MeshInstance3D.new()
-	var dtm := CapsuleMesh.new(); dtm.radius = 0.32; dtm.height = 0.92
-	d_torso.mesh = dtm; d_torso.material_override = red_mat; d_torso.position = Vector3(0.0, 1.05, 0.0); _dad_root.add_child(d_torso)
-	var d_apron := MeshInstance3D.new()
-	var dam := BoxMesh.new(); dam.size = Vector3(0.46, 0.65, 0.12)
-	d_apron.mesh = dam; d_apron.material_override = white_mat; d_apron.position = Vector3(0.0, 0.96, 0.28); _dad_root.add_child(d_apron)
-	var d_head := MeshInstance3D.new()
-	var dhm := SphereMesh.new(); dhm.radius = 0.21; dhm.height = 0.42
-	d_head.mesh = dhm; d_head.material_override = skin_mat; d_head.position = Vector3(0.0, 1.66, 0.0); _dad_root.add_child(d_head)
-	var d_legs := MeshInstance3D.new()
-	var dlm := BoxMesh.new(); dlm.size = Vector3(0.42, 0.62, 0.26)
-	d_legs.mesh = dlm; d_legs.material_override = blue_mat; d_legs.position = Vector3(0.0, 0.34, 0.0); _dad_root.add_child(d_legs)
+	if _spawn_gltf("res://assets/models/bbq_big_dave.glb", _dad_root, Vector3.ZERO, 0.0, 1.0) == null:
+		var d_torso := MeshInstance3D.new()
+		var dtm := CapsuleMesh.new(); dtm.radius = 0.32; dtm.height = 0.92
+		d_torso.mesh = dtm; d_torso.material_override = red_mat; d_torso.position = Vector3(0.0, 1.05, 0.0); _dad_root.add_child(d_torso)
+		var d_apron := MeshInstance3D.new()
+		var dam := BoxMesh.new(); dam.size = Vector3(0.46, 0.65, 0.12)
+		d_apron.mesh = dam; d_apron.material_override = white_mat; d_apron.position = Vector3(0.0, 0.96, 0.28); _dad_root.add_child(d_apron)
+		var d_head := MeshInstance3D.new()
+		var dhm := SphereMesh.new(); dhm.radius = 0.21; dhm.height = 0.42
+		d_head.mesh = dhm; d_head.material_override = skin_mat; d_head.position = Vector3(0.0, 1.66, 0.0); _dad_root.add_child(d_head)
+		var d_legs := MeshInstance3D.new()
+		var dlm := BoxMesh.new(); dlm.size = Vector3(0.42, 0.62, 0.26)
+		d_legs.mesh = dlm; d_legs.material_override = blue_mat; d_legs.position = Vector3(0.0, 0.34, 0.0); _dad_root.add_child(d_legs)
 	bbq.add_child(_dad_root)
 
 	# 6. Family Golden Retriever ("Barnaby") Trotting Near the Porch
