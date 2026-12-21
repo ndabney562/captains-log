@@ -486,40 +486,42 @@ func _build_clothesline(wood_mat: StandardMaterial3D) -> void:
 	cl.name = "Clothesline"
 	add_child(cl)
 
-	for cx: float in [-8.0, 8.0]:
-		var gy: float = get_terrain_height(cx, -19.0)
-		var post := MeshInstance3D.new()
-		var cm := CylinderMesh.new()
-		cm.top_radius = 0.08; cm.bottom_radius = 0.10; cm.height = 3.9
-		post.mesh = cm; post.material_override = wood_mat
-		post.position = Vector3(cx, gy + 1.85, -19.0)
-		cl.add_child(post)
+	var gy_mid: float = get_terrain_height(0.0, -19.0)
+	if _spawn_gltf("res://assets/models/homestead_clothesline.glb", cl, Vector3(0.0, gy_mid, -19.0), 0.0, 1.0) == null:
+		for cx: float in [-8.0, 8.0]:
+			var gy: float = get_terrain_height(cx, -19.0)
+			var post := MeshInstance3D.new()
+			var cm := CylinderMesh.new()
+			cm.top_radius = 0.08; cm.bottom_radius = 0.10; cm.height = 3.9
+			post.mesh = cm; post.material_override = wood_mat
+			post.position = Vector3(cx, gy + 1.85, -19.0)
+			cl.add_child(post)
 
-	var line := MeshInstance3D.new()
-	var lm := CylinderMesh.new()
-	lm.top_radius = 0.014; lm.bottom_radius = 0.014; lm.height = 16.0
-	line.mesh = lm
-	line.position = Vector3(0.0, 3.55, -19.0)
-	line.rotation.z = PI * 0.5
-	cl.add_child(line)
+		var line := MeshInstance3D.new()
+		var lm := CylinderMesh.new()
+		lm.top_radius = 0.014; lm.bottom_radius = 0.014; lm.height = 16.0
+		line.mesh = lm
+		line.position = Vector3(0.0, 3.55, -19.0)
+		line.rotation.z = PI * 0.5
+		cl.add_child(line)
 
-	var colors: Array[Color] = [
-		Color(0.32, 0.29, 0.25), Color(0.22, 0.27, 0.33), Color(0.72, 0.69, 0.62),
-		Color(0.25, 0.30, 0.24), Color(0.46, 0.38, 0.28), Color(0.38, 0.24, 0.20)
-	]
-	for i in 6:
-		var pivot := Node3D.new()
-		pivot.position = Vector3(-5.4 + float(i) * 2.15, 3.52, -19.0)
-		var cloth := MeshInstance3D.new()
-		var bm := BoxMesh.new(); bm.size = Vector3(0.74, 0.94, 0.03)
-		cloth.mesh = bm
-		var cmat := StandardMaterial3D.new()
-		cmat.albedo_color = colors[i]; cmat.roughness = 0.94
-		cloth.material_override = cmat
-		cloth.position = Vector3(0.0, -0.48, 0.0)
-		pivot.add_child(cloth)
-		cl.add_child(pivot)
-		_laundry_pivots.append(pivot)
+		var colors: Array[Color] = [
+			Color(0.32, 0.29, 0.25), Color(0.22, 0.27, 0.33), Color(0.72, 0.69, 0.62),
+			Color(0.25, 0.30, 0.24), Color(0.46, 0.38, 0.28), Color(0.38, 0.24, 0.20)
+		]
+		for i in 6:
+			var pivot := Node3D.new()
+			pivot.position = Vector3(-5.4 + float(i) * 2.15, 3.52, -19.0)
+			var cloth := MeshInstance3D.new()
+			var bm := BoxMesh.new(); bm.size = Vector3(0.74, 0.94, 0.03)
+			cloth.mesh = bm
+			var cmat := StandardMaterial3D.new()
+			cmat.albedo_color = colors[i]; cmat.roughness = 0.94
+			cloth.material_override = cmat
+			cloth.position = Vector3(0.0, -0.48, 0.0)
+			pivot.add_child(cloth)
+			cl.add_child(pivot)
+			_laundry_pivots.append(pivot)
 
 	var body := StaticBody3D.new()
 	body.position = Vector3(0.0, 3.1, -19.0)
