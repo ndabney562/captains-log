@@ -344,13 +344,14 @@ func _build_porch_cabin_and_shed(wood_mat: StandardMaterial3D, tin_mat: Standard
 		root.add_child(awning)
 
 	# Main cabin pitched tin roof with overhang
-	var roof := MeshInstance3D.new()
-	var rmesh := PrismMesh.new()
-	rmesh.size = Vector3(13.6, 2.9, 8.6)
-	roof.mesh = rmesh
-	roof.material_override = tin_mat
-	roof.position = Vector3(0.0, 6.6, 7.2)
-	root.add_child(roof)
+	if _spawn_gltf("res://assets/models/homestead_cabin_roof.glb", root, Vector3(0.0, 6.6, 7.2), 0.0, 1.0) == null:
+		var roof := MeshInstance3D.new()
+		var rmesh := PrismMesh.new()
+		rmesh.size = Vector3(13.6, 2.9, 8.6)
+		roof.mesh = rmesh
+		roof.material_override = tin_mat
+		roof.position = Vector3(0.0, 6.6, 7.2)
+		root.add_child(roof)
 
 	# Rustic stone cabin chimney + rising hearth smoke wisps
 	if _spawn_gltf("res://assets/models/homestead_chimney.glb", root, Vector3(3.4, 7.4, 6.8), 0.0, 1.0) == null:
