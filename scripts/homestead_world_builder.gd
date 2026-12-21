@@ -353,11 +353,12 @@ func _build_porch_cabin_and_shed(wood_mat: StandardMaterial3D, tin_mat: Standard
 	root.add_child(roof)
 
 	# Rustic stone cabin chimney + rising hearth smoke wisps
-	var chimney := MeshInstance3D.new()
-	var chm := BoxMesh.new(); chm.size = Vector3(0.85, 2.2, 0.85)
-	chimney.mesh = chm; chimney.material_override = dark_trim
-	chimney.position = Vector3(3.4, 7.4, 6.8)
-	root.add_child(chimney)
+	if _spawn_gltf("res://assets/models/homestead_chimney.glb", root, Vector3(3.4, 7.4, 6.8), 0.0, 1.0) == null:
+		var chimney := MeshInstance3D.new()
+		var chm := BoxMesh.new(); chm.size = Vector3(0.85, 2.2, 0.85)
+		chimney.mesh = chm; chimney.material_override = dark_trim
+		chimney.position = Vector3(3.4, 7.4, 6.8)
+		root.add_child(chimney)
 
 	var smoke := GPUParticles3D.new()
 	smoke.name = "ChimneySmoke"
