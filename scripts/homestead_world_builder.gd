@@ -33,6 +33,8 @@ var _rain_particles: GPUParticles3D
 var _terrain_mat: ShaderMaterial
 var _drone: DroneController
 var _mission: MissionDirector
+const CONIFER_NEAR_M := 15.0
+
 var _time: float = 0.0
 var _wetness_cur: float = 0.0
 
@@ -140,8 +142,9 @@ func _upgrade_cinematic_lighting() -> void:
 		sun.light_color = Color(1.0, 0.86, 0.64)
 		sun.light_energy = 2.15
 		sun.shadow_enabled = true
-		sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
-		sun.directional_shadow_max_distance = 95.0
+		var light := is_light_renderer()
+		sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS if light else DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
+		sun.directional_shadow_max_distance = 55.0 if light else 95.0
 		sun.shadow_bias = 0.04
 
 func _build_sculpted_terrain() -> void:
@@ -268,13 +271,48 @@ func _upgrade_outhouse_glb_materials(wood_mat: StandardMaterial3D, tin_mat: Stan
 				elif "iron" in mname:
 					n.set_surface_override_material(s_idx, iron_mat)
 
+## True on the WebGL2 / mobile renderer, where every shadow pass redraws the scene on the CPU's time.
+static func is_light_renderer() -> bool:
+	return RenderingServer.get_current_rendering_method() != "forward_plus"
+
+func _set_geometry(root: Node, apply: Callable) -> void:
+	for g: GeometryInstance3D in root.find_children("*", "GeometryInstance3D", true, false):
+		apply.call(g)
+
+## Small ground plants: hidden past max_dist and never in the shadow passes on the light renderer.
+func _spawn_ground_plant(res_path: String, parent: Node3D, pos: Vector3, rot_y: float, scl: float, max_dist: float) -> void:
+	var plant := _spawn_gltf(res_path, parent, pos, rot_y, scl)
+	if plant == null or not is_light_renderer():
+		return
+	_set_geometry(plant, func(g: GeometryInstance3D) -> void:
+		g.visibility_range_end = max_dist
+		g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
+
+## Conifers carry real needles close up and wide cards past CONIFER_NEAR_M.
+func _spawn_conifer(near_path: String, parent: Node3D, pos: Vector3, rot_y: float, scl: float, casts_shadow: bool) -> void:
+	var far := _spawn_gltf(near_path.replace("_1k.gltf", "_far_1k.gltf"), parent, pos, rot_y, scl)
+	var near := _spawn_gltf(near_path, parent, pos, rot_y, scl)
+	if far == null or near == null:
+		return
+	_set_geometry(near, func(g: GeometryInstance3D) -> void:
+		g.visibility_range_end = CONIFER_NEAR_M)
+	_set_geometry(far, func(g: GeometryInstance3D) -> void:
+		g.visibility_range_begin = CONIFER_NEAR_M
+		if not casts_shadow:
+			g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
+
 func _spawn_gltf(res_path: String, parent: Node3D, pos: Vector3, rot_y: float = 0.0, scl: float = 1.0) -> Node3D:
 	if not ResourceLoader.exists(res_path):
 		return null
-	var packed := load(res_path) as PackedScene
-	if packed == null:
-		return null
-	var inst := packed.instantiate() as Node3D
+	# Hero .glb props are dozens of loose parts, so merge them. The .gltf plants and rocks are
+	# already single meshes and keep the LODs Godot built at import.
+	var inst: Node3D = null
+	if res_path.ends_with(".glb"):
+		inst = MeshMerger.instantiate(res_path)
+	else:
+		var packed := load(res_path) as PackedScene
+		if packed != null:
+			inst = packed.instantiate() as Node3D
 	if inst == null:
 		return null
 	inst.position = pos
@@ -604,7 +642,7 @@ func _build_photogrammetry_env() -> void:
 		if absf(fx - px) < 2.1:
 			continue
 		var gy: float = get_terrain_height(fx, fz)
-		_spawn_gltf(fern_p, env_root, Vector3(fx, gy - 0.03, fz), rng.randf() * TAU, rng.randf_range(1.1, 2.0))
+		_spawn_ground_plant(fern_p, env_root, Vector3(fx, gy - 0.03, fz), rng.randf() * TAU, rng.randf_range(1.1, 2.0), 34.0)
 
 	# 22 Dense Photogrammetry Shrubs framing the clearing
 	var sh1 := "res://assets/models/env/shrub_01/shrub_01_1k.gltf"
@@ -628,7 +666,7 @@ func _build_photogrammetry_env() -> void:
 		if absf(gx - px) < 1.85:
 			continue
 		var gy: float = get_terrain_height(gx, gz)
-		_spawn_gltf(grass_p, env_root, Vector3(gx, gy - 0.02, gz), rng.randf() * TAU, rng.randf_range(1.1, 1.9))
+		_spawn_ground_plant(grass_p, env_root, Vector3(gx, gy - 0.02, gz), rng.randf() * TAU, rng.randf_range(1.1, 1.9), 22.0)
 
 func _build_photogrammetry_forest() -> void:
 	var forest := Node3D.new()
@@ -663,7 +701,7 @@ func _build_photogrammetry_forest() -> void:
 		var gy: float = get_terrain_height(c2.x, c2.y)
 		var model_path: String = pine_path if (idx % 2 == 0) else fir_path
 		var scl: float = rng.randf_range(3.2, 5.8)
-		_spawn_gltf(model_path, forest, Vector3(c2.x, gy - 0.12, c2.y), rng.randf() * TAU, scl)
+		_spawn_conifer(model_path, forest, Vector3(c2.x, gy - 0.12, c2.y), rng.randf() * TAU, scl, true)
 
 	# Tall outer ridge conifer wall framing the horizon
 	for j in 24:
@@ -674,7 +712,7 @@ func _build_photogrammetry_forest() -> void:
 			continue
 		var ogy: float = get_terrain_height(ox, oz)
 		var m2: String = fir_path if (j % 2 == 0) else pine_path
-		_spawn_gltf(m2, forest, Vector3(ox, ogy - 0.18, oz), rng.randf() * TAU, rng.randf_range(5.4, 8.6))
+		_spawn_conifer(m2, forest, Vector3(ox, ogy - 0.18, oz), rng.randf() * TAU, rng.randf_range(5.4, 8.6), not is_light_renderer())
 
 func _build_windmill_and_crates(wood_mat: StandardMaterial3D, tin_mat: StandardMaterial3D) -> void:
 	var wm := Node3D.new()
