@@ -53,11 +53,14 @@ func respawn_to_table() -> void:
 	collision_mask = 1
 
 func tick_carried(delta: float, bank_deg: float, is_raining: bool) -> void:
+	if not is_carried:
+		return
 	if is_spillable and bank_deg > 28.0:
 		integrity = maxf(0.0, integrity - (bank_deg - 26.0) * delta * 1.4)
 		if integrity <= 0.0:
 			ruined.emit(self, "Spilled hot coffee during a steep bank!")
 			respawn_to_table()
+			return
 	if is_raining and is_water_sensitive:
 		integrity = maxf(0.0, integrity - delta * 2.8)
 		if integrity <= 0.0:

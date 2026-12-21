@@ -766,7 +766,9 @@ func _resume_game() -> void:
 	var dr := get_node_or_null("../Drone") as DroneController
 	if dr != null:
 		dr._mouse_grace = 0.25
-	if not _in_throne and (dr == null or not dr.is_mobile_device):
+	if not _in_throne and dr != null and not dr.is_mobile_device:
+		dr._set_mouse_capture(true)
+	elif not _in_throne and dr == null:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	else:
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE

@@ -108,13 +108,12 @@ func _swap_hero_glb(parent_path: NodePath, glb_path: String, hide_subpath: Strin
 	var parent := get_node_or_null(parent_path)
 	if parent == null:
 		return
-	var packed := load(glb_path) as PackedScene
-	if packed == null:
-		return
 	var attach_node := parent.get_node_or_null(attach_subpath) if not attach_subpath.is_empty() else parent
 	if attach_node == null:
 		attach_node = parent
-	var inst := packed.instantiate()
+	var inst := MeshMerger.instantiate(glb_path)
+	if inst == null:
+		return
 	attach_node.add_child(inst)
 	var old_mesh := parent.get_node_or_null(hide_subpath)
 	if old_mesh is Node3D:
