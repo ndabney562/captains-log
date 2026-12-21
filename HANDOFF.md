@@ -9,9 +9,7 @@
 - **In progress:** Phase 4 (Porch Upgrade Bench, persistent saves, delivery celebration bursts, export presets).
 - **Next step (exact):** Get PR #1 (thinned models) reviewed and merged, then re-measure the live site. Then fix the washed-out yellow/white daylight on the web build (`_upgrade_cinematic_lighting` in `scripts/homestead_world_builder.gd`; it was there before the speed fix). A ~1.2 s hitch early in flight shows in some runs of old and new builds, not all; cause unproven. Budgets are guarded by `tests/test_web_performance.gd`; measure with `tools/perf_probe.gd`.
 - **Blockers:** None.
-- **Last test result:** 2026-12-21, Playwright 1280x800 on a heavily loaded Mac: live flight 7.9 fps before, 23.6 fps after PR #2; a local build with PR #1 as well ran at 64.9 fps. All four `tests/test_*.gd` pass. The pointer-lock `pageerror` appears only when the automated window is not in front; with it focused, the lock works after a click.
-- **Last commit hash:** 7df1593 (`gemini/initial-scaffold`)
-- **Model + timestamp:** Antigravity (Gemini 4 Neon Medium), 2026-12-20T19:56:00-0500
+- **Last test result:** 2026-12-21, Playwright 1280x800 on a heavily loaded Mac: live flight 7.9 fps before, 23.6 fps after PR #2; a local build with PR #1 as well ran at 64.9 fps. The two "stream that cannot be sampled" audio warnings from 2026-12-20 are gone from the live console. All four `tests/test_*.gd` pass. The pointer-lock `pageerror` appears only when the automated window is not in front; with it focused, the lock works after a click.
 
 <!-- hivemind:auto -->
 - **Last commit hash:** 5fcdb81

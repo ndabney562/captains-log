@@ -144,7 +144,8 @@ def main():
                 prim["material"] = remap[prim["material"]]
         views = set()
         for a in new["accessors"]:
-            views.add(a["bufferView"])
+            if "bufferView" in a:
+                views.add(a["bufferView"])
         assert views == set(range(len(views))), "image data landed in the geometry buffer"
         for key in ("materials", "textures", "images", "samplers", "extensionsUsed"):
             new.pop(key, None)
