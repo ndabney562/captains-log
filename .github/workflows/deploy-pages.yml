@@ -35,6 +35,9 @@ jobs:
           unzip -q /tmp/godot/templates.tpz -d /tmp/godot/tpl
           mv /tmp/godot/tpl/templates/* "$TPL_DIR/"
 
+      - name: Verify hero GLB headers
+        run: python3 tools/verify_homestead_glbs.py --skip-godot
+
       - name: Export Web (HTML5 / WebGL2)
         run: |
           mkdir -p dist/web

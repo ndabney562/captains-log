@@ -5,13 +5,15 @@ import re
 import struct
 import subprocess
 import sys
+from pathlib import Path
 
-REPO = "/Users/noahdabney/AI.Stuff/Apps/Outhouse.Airlift"
+REPO = str(Path(__file__).resolve().parent.parent)
 BUILDER = os.path.join(REPO, "scripts", "homestead_world_builder.gd")
-GODOT = "/opt/homebrew/bin/godot"
+GODOT = os.environ.get("GODOT_BIN", "/opt/homebrew/bin/godot")
 
 
 def main():
+    skip_godot = "--skip-godot" in sys.argv
     text = open(BUILDER, encoding="utf-8").read()
     glbs = sorted(set(re.findall(r'res://(assets/models/[^"\']+\.glb)', text)))
     if not glbs:
@@ -48,6 +50,9 @@ def main():
         sys.exit(1)
 
     print(f"ALL {len(glbs)} GLBs VALID ({total_bytes / (1024 * 1024):.2f} MiB total)")
+    if skip_godot:
+        sys.exit(0)
+
     p = subprocess.run(
         [GODOT, "--headless", "--path", REPO, "res://scenes/homestead_main.tscn", "--quit-after", "10"],
         cwd=REPO,
