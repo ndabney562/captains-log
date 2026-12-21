@@ -22,7 +22,8 @@ static func instantiate(res_path: String) -> Node3D:
 	root.add_child(mi)
 	return root
 
-## Returns null (caller keeps the original scene) for anything skinned, animated or empty.
+## Returns null (caller keeps the original scene) for anything that is more than plain visible meshes:
+## skinned or animated parts, collision bodies, lights, cameras, markers or hidden parts.
 static func _merge(res_path: String) -> ArrayMesh:
 	var packed := load(res_path) as PackedScene
 	if packed == null:
@@ -30,13 +31,14 @@ static func _merge(res_path: String) -> ArrayMesh:
 	var scene := packed.instantiate() as Node3D
 	if scene == null:
 		return null
-	var out := _merge_tree(scene)
+	var out := merge_tree(scene)
 	scene.free()
 	return out
 
-static func _merge_tree(scene: Node3D) -> ArrayMesh:
-	if not scene.find_children("*", "AnimationPlayer", true, false).is_empty():
-		return null
+static func merge_tree(scene: Node3D) -> ArrayMesh:
+	for n: Node in [scene] + scene.find_children("*", "", true, false):
+		if n.get_class() not in ["Node3D", "MeshInstance3D"] or not (n as Node3D).visible:
+			return null
 	var tools: Dictionary = {}
 	var parts: Array[Node] = scene.find_children("*", "MeshInstance3D", true, false)
 	if scene is MeshInstance3D:
@@ -44,7 +46,7 @@ static func _merge_tree(scene: Node3D) -> ArrayMesh:
 	for part: MeshInstance3D in parts:
 		if part.mesh == null:
 			continue
-		if part.skin != null or part.mesh.get_blend_shape_count() > 0:
+		if part.skin != null or (part.mesh is ArrayMesh and (part.mesh as ArrayMesh).get_blend_shape_count() > 0):
 			return null
 		var xf := Transform3D.IDENTITY
 		var n: Node = part

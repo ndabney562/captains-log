@@ -22,6 +22,10 @@ func _process(_d: float) -> bool:
 		for a in OS.get_cmdline_user_args():
 			if a.begins_with("--cam="):  # --cam=x,y,z,tx,ty,tz : free camera, HUD hidden
 				var v := a.get_slice("=", 1).split_floats(",")
+				if v.size() != 6:
+					push_error("--cam needs six numbers: x,y,z,tx,ty,tz")
+					quit(1)
+					return true
 				var cam := Camera3D.new()
 				root.add_child(cam)
 				cam.look_at_from_position(Vector3(v[0], v[1], v[2]), Vector3(v[3], v[4], v[5]))
