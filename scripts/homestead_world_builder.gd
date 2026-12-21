@@ -462,18 +462,24 @@ func _build_porch_cabin_and_shed(wood_mat: StandardMaterial3D, tin_mat: Standard
 	ring.position = Vector3(0.0, 0.41, 0.8)
 	root.add_child(ring)
 
-	# Upgrade Metal Shed with pitched roof, timber corner trim & barn door
-	var shed_roof := MeshInstance3D.new()
-	var srm := PrismMesh.new(); srm.size = Vector3(5.3, 1.25, 6.0)
-	shed_roof.mesh = srm; shed_roof.material_override = tin_mat
-	shed_roof.position = Vector3(-10.0, 3.5, -22.0)
-	root.add_child(shed_roof)
+	# Studio Blender 5.3.1 hero Metal Shed (hides legacy ShedMesh when loaded, with primitive fallback)
+	var shed_mesh := get_node_or_null("../MetalShed/ShedMesh") as Node3D
+	var shed_inst := _spawn_gltf("res://assets/models/metal_shed.glb", root, Vector3(-10.0, 0.0, -22.0), 0.0, 1.0)
+	if shed_inst != null:
+		if shed_mesh != null:
+			shed_mesh.visible = false
+	else:
+		var shed_roof := MeshInstance3D.new()
+		var srm := PrismMesh.new(); srm.size = Vector3(5.3, 1.25, 6.0)
+		shed_roof.mesh = srm; shed_roof.material_override = tin_mat
+		shed_roof.position = Vector3(-10.0, 3.5, -22.0)
+		root.add_child(shed_roof)
 
-	var shed_door := MeshInstance3D.new()
-	var sdm := BoxMesh.new(); sdm.size = Vector3(0.12, 2.25, 2.1)
-	shed_door.mesh = sdm; shed_door.material_override = wood_mat
-	shed_door.position = Vector3(-7.68, 1.15, -22.0)
-	root.add_child(shed_door)
+		var shed_door := MeshInstance3D.new()
+		var sdm := BoxMesh.new(); sdm.size = Vector3(0.12, 2.25, 2.1)
+		shed_door.mesh = sdm; shed_door.material_override = wood_mat
+		shed_door.position = Vector3(-7.68, 1.15, -22.0)
+		root.add_child(shed_door)
 
 func _build_clothesline(wood_mat: StandardMaterial3D) -> void:
 	var cl := Node3D.new()
