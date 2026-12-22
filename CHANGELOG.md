@@ -15,6 +15,7 @@ All notable changes to **Outhouse Airlift** are documented here.
 - The upgrades have plain names. Sound moved into Settings; `M` no longer mutes, because it also switched the flight mode.
 
 ### Fixed
+- The loading page shows the game's name instead of the engine's logo.
 - Launch always starts on the pad. Holding push while launching used to fling the parked drone away.
 - The conifers are full-size firs with real needles. They used to be 1 m sapling scans stretched 3 to 8 times, so the needles looked like paper strips.
 - The grass is green in the evening sun instead of yellow.
