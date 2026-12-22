@@ -74,8 +74,14 @@ func _initialize() -> void:
 	var ray := PhysicsRayQueryParameters3D.create(md.drone.chase_cam.global_position, md.drone.global_position + Vector3.UP * 0.2, 1, [md.drone.get_rid()])
 	var seen: bool = md.drone.get_world_3d().direct_space_state.intersect_ray(ray).is_empty()
 	check(seen, "the camera looks over the table, not at its back")
-	var hud_touch := MobileTouchHud.new()
-	check(hud_touch.wants_touch(true, false) and not hud_touch.wants_touch(false, false) and not hud_touch.wants_touch(true, true), "an iPad that says it is a Mac still gets the flight buttons")
-	hud_touch.free()
+	check(UiLook.is_touch(false, true) and UiLook.is_touch(true, false), "a finger-first screen gets the flight buttons, also an iPad that says it is a Mac")
+	check(not UiLook.is_touch(false, false), "a laptop with a mouse does not, even if its screen takes touch")
+	var buttons := md.drone._touch_hud
+	buttons.enabled_ui = false
+	var tap := InputEventScreenTouch.new()
+	tap.pressed = true
+	tap.position = Vector2(5, 5)
+	buttons._input(tap)
+	check(buttons.enabled_ui and md.hud.touch, "until someone touches it")
 	print("launch_tests: ", "PASS" if _failed == 0 else "FAIL (%d)" % _failed)
 	quit(0 if _failed == 0 else 1)

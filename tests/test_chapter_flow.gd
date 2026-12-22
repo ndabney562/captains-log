@@ -72,9 +72,15 @@ func _initialize() -> void:
 	md.current_req.respawn_to_table()
 	await ticks(1)
 	check(md.drone.carried_item == null, "a load ruined in the air lets go of the drone")
+	var was_touch: bool = hud.touch
+	md.drone.carried_item = md.current_req
 	md.drone.is_target_locked = true
+	md._seen_now = false
 	hud.touch = false
-	check(not md.drone.is_target_locked or InputMap.action_get_events("winch_action").any(func(e: InputEvent) -> bool: return e is InputEventKey and md.DROP_HINT.contains(" %s " % OS.get_keycode_string(e.physical_keycode if e.keycode == 0 else e.keycode))), "the drop hint names a key that drops")
+	var drops := InputMap.action_get_events("winch_action").filter(func(e: InputEvent) -> bool: return e is InputEventKey).map(func(e: InputEventKey) -> String: return "Press %s to drop" % OS.get_keycode_string(e.keycode if e.keycode != 0 else e.physical_keycode))
+	check(drops.any(func(words: String) -> bool: return md._tip().contains(words)), "over the outhouse the hint names a key that drops: %s" % md._tip())
+	hud.touch = was_touch
+	md.drone.carried_item = null
 	md.drone.is_target_locked = false
 
 	var can: PayloadItem = md.items.filter(func(it: PayloadItem) -> bool: return it.item_id == "chili")[0]

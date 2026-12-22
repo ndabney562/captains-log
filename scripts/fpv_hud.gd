@@ -69,7 +69,7 @@ var _state := {}
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	touch = DisplayServer.is_touchscreen_available() or OS.has_feature("mobile") or OS.has_feature("web_ios") or OS.has_feature("web_android")
+	touch = UiLook.by_touch()
 	get_window().size_changed.connect(_refit)
 	UiLook.fit(get_window())
 	_build()

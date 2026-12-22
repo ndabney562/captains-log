@@ -123,7 +123,7 @@ func _ready() -> void:
 	_build_prop_wash_particles()
 	_build_ballistic_drop_ring()
 	_build_tp_ribbon()
-	is_mobile_device = OS.has_feature("mobile") or OS.has_feature("ios") or OS.has_feature("android") or OS.has_feature("web_ios") or OS.has_feature("web_android")
+	is_mobile_device = UiLook.by_touch()
 	_apply_camera_mode()
 	# Browsers reject pointer lock without a click; the first click in _unhandled_input or the menu takes it.
 	if not is_mobile_device and not OS.has_feature("web"):

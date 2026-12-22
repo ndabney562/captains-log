@@ -27,13 +27,16 @@ var _down_held: bool = false
 var _turbo_held: bool = false
 var _forced := false
 
-## The same question the HUD asks (fpv_hud.gd): an iPad's browser says it is a Mac.
 func _pick() -> void:
-	var screen := DisplayServer.is_touchscreen_available()
-	for f in ["mobile", "ios", "android", "web_ios", "web_android"]: screen = screen or OS.has_feature(f)
-	enabled_ui = wants_touch(screen, not Input.get_connected_joypads().is_empty())
+	enabled_ui = UiLook.by_touch() and Input.get_connected_joypads().is_empty()
 
-func wants_touch(touchscreen: bool, joypad: bool) -> bool: return touchscreen and not joypad
+## A laptop with a touchscreen starts with the keys and gets the buttons when it is touched.
+func _touched() -> void:
+	enabled_ui = true
+	if drone != null: drone._set_mouse_capture(false)
+	var md := get_node_or_null("../../MissionDirector") as MissionDirector
+	if md != null: md.hud.touch = true
+	_sync_visibility()
 
 func _ready() -> void:
 	layer = 12
@@ -161,6 +164,8 @@ func _input(event: InputEvent) -> void:
 		_sync_visibility()
 		return
 
+	if event is InputEventScreenTouch and event.pressed and not enabled_ui and Input.get_connected_joypads().is_empty():
+		_touched()
 	if not enabled_ui or not _root.visible or drone == null:
 		return
 

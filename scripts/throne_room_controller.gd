@@ -168,7 +168,7 @@ func _process(delta: float) -> void:
 		return
 	_redline_cd = maxf(0.0, _redline_cd - delta)
 	var key_push: bool = Input.is_key_pressed(KEY_SPACE) or Input.is_key_pressed(KEY_E)
-	var pushing_now: bool = (is_pushing or key_push) and not waiting_for_supply
+	var pushing_now: bool = (is_pushing or key_push) and not waiting_for_supply and not door_knock_active
 	is_straining = pushing_now
 	if not waiting_for_supply:
 		_step_surge(delta)

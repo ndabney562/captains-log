@@ -47,6 +47,20 @@ func _initialize() -> void:
 	throne._knock_cd = 0.0
 	throne._step_knock(0.1)
 	check(throne.door_knock_active and not throne.is_pushing, "a knock ends the push you were holding")
+	var space := InputEventKey.new()
+	space.keycode = KEY_SPACE
+	space.pressed = true
+	Input.parse_input_event(space)
+	Input.flush_buffered_events()
+	check(Input.is_key_pressed(KEY_SPACE), "Space is held for the next check")
+	throne.strain_pct = 40.0
+	throne.door_knock_timer = 5.0
+	throne._process(0.1)
+	check(throne.strain_pct < 40.0 and not throne.is_straining, "holding Space does not push through a knock either")
+	space = space.duplicate()
+	space.pressed = false
+	Input.parse_input_event(space)
+	Input.flush_buffered_events()
 	throne.door_knock_active = false
 	throne._rattle_door()
 	check(door.position.is_equal_approx(still), "and it hangs still after")

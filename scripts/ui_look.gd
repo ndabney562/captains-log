@@ -63,6 +63,15 @@ static func shadow(l: Label) -> void:
 	l.add_theme_constant_override("shadow_offset_y", 1)
 	l.add_theme_constant_override("shadow_outline_size", 5)
 
+## Is this played with fingers? An iPad's browser says it is a Mac, and some laptops have a
+## touchscreen, so the question is whether the main pointer is a finger.
+static func by_touch() -> bool:
+	var mobile := false
+	for f in ["mobile", "ios", "android", "web_ios", "web_android"]: mobile = mobile or OS.has_feature(f)
+	return is_touch(mobile, OS.has_feature("web") and bool(JavaScriptBridge.eval("matchMedia('(pointer: coarse)').matches", true)))
+
+static func is_touch(mobile: bool, finger: bool) -> bool: return mobile or finger
+
 static func title(text: String, size: float, colour := GOLD) -> Label:
 	var l := Label.new()
 	l.text = text.to_upper()
