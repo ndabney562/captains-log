@@ -17,7 +17,8 @@ import bpy
 import numpy as np
 
 # model -> variants: file suffix, share of needles kept, needle length and width scale, stem collapse ratio.
-# "" is what you see up close; "_far" stands in past CONIFER_NEAR_M in homestead_world_builder.gd.
+# "" is what you see up close; "_far" stood in further away. The yard no longer uses the saplings:
+# scripts/conifer_builder.gd grows full-size firs from the same scans (tools/bake_conifer_boughs.py).
 NEEDLES = {"fir_sapling": [("", 0.7, 1.1, 1.3, 0.5), ("_far", 0.17, 1.5, 2.0, 0.2)],
            "pine_sapling_small": [("", 1.0, 1.0, 1.0, 0.3), ("_far", 0.3, 1.2, 1.7, 0.08)]}
 # model -> collapse ratio

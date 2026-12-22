@@ -2,17 +2,18 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bsqx7y32wjfw"
-path.s3tc="res://.godot/imported/fir_sapling_twigs_arm_1k.jpg-ac569fc03ec6eae83e636b879f66982b.s3tc.ctex"
+uid="uid://dpyfduorj05kv"
+path.s3tc="res://.godot/imported/bark_albedo.jpg-3269db2e557c5f0d77d5a7a4bd9d2f01.s3tc.ctex"
+path.etc2="res://.godot/imported/bark_albedo.jpg-3269db2e557c5f0d77d5a7a4bd9d2f01.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 
 [deps]
 
-source_file="res://assets/models/env/fir_sapling/textures/fir_sapling_twigs_arm_1k.jpg"
-dest_files=["res://.godot/imported/fir_sapling_twigs_arm_1k.jpg-ac569fc03ec6eae83e636b879f66982b.s3tc.ctex"]
+source_file="res://assets/textures/conifer/bark_albedo.jpg"
+dest_files=["res://.godot/imported/bark_albedo.jpg-3269db2e557c5f0d77d5a7a4bd9d2f01.s3tc.ctex", "res://.godot/imported/bark_albedo.jpg-3269db2e557c5f0d77d5a7a4bd9d2f01.etc2.ctex"]
 
 [params]
 
@@ -41,4 +42,4 @@ process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
-detect_3d/compress_to=0
+detect_3d/compress_to=1

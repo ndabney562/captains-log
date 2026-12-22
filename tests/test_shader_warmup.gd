@@ -24,6 +24,19 @@ func click_play(yard: Node) -> void:
 		click.pressed = down
 		root.push_input(click, true)
 
+## A point of `g` that the warm-up should draw. The hills surround the yard, so the middle of their box is
+## empty air: for them it is a corner of the surface that is both in the picture and in the spot lamp.
+func point_of(g: GeometryInstance3D, warm: Node) -> Vector3:
+	if g is MeshInstance3D and g.get_aabb().get_longest_axis_size() > warm.camera.size:
+		for v: Vector3 in g.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
+			if warm.camera.is_position_in_frustum(g.global_transform * v) and lit(g.global_transform * v, warm):
+				return g.global_transform * v
+	return g.global_transform * g.get_aabb().get_center()
+
+func lit(at: Vector3, warm: Node) -> bool:
+	var ray: Vector3 = at - warm.spot.global_position
+	return ray.length() <= warm.spot.spot_range and rad_to_deg(ray.angle_to(-warm.spot.global_basis.z)) <= warm.spot.spot_angle
+
 func _initialize() -> void:
 	create_timer(30.0, true).timeout.connect(quit.bind(1))  # a script error must not leave this running
 	var yard: Node = load("res://scenes/homestead_main.tscn").instantiate()
@@ -36,6 +49,12 @@ func _initialize() -> void:
 		print("%d passed, %d failed" % [_passed, _failed])
 		quit(1)
 		return
+	# The yard is built step by step: a script error in the woods would leave out all that comes after them.
+	var firs := 0
+	for m: MultiMeshInstance3D in yard.find_children("*", "MultiMeshInstance3D", true, false):
+		if m.multimesh.mesh in range(4).map(func(i): return ConiferBuilder.mesh(i)): firs += m.multimesh.instance_count
+	check(firs >= 90, "the woods stand in the running yard (%d firs)" % firs)
+	check(yard.find_child("Hills", true, false) != null and yard.find_child("BarnabyDog", true, false) != null, "and the hills and the barbecue after them are built")
 	var effects := get_nodes_in_group("first_seen_in_flight")
 	check(effects.size() >= 8, "drop ring, bead, paper, beacon, dust, rain, fireflies and motes are listed (%d)" % effects.size())
 	var before := {}
@@ -49,10 +68,10 @@ func _initialize() -> void:
 	for g: GeometryInstance3D in yard.find_children("*", "GeometryInstance3D", true, false):
 		if not g.is_visible_in_tree() or g.get_aabb().size == Vector3.ZERO:
 			continue
-		if cam.is_position_in_frustum(g.global_transform * g.get_aabb().get_center()): seen += 1
+		var at := point_of(g, warm)
+		if cam.is_position_in_frustum(at): seen += 1
 		else: missed.append(g.name)
-		var ray: Vector3 = g.global_transform * g.get_aabb().get_center() - warm.spot.global_position
-		if ray.length() > warm.spot.spot_range or rad_to_deg(ray.angle_to(-warm.spot.global_basis.z)) > warm.spot.spot_angle:
+		if not lit(at, warm):
 			unlit.append(g.name)
 	check(seen > 50 and missed.is_empty(), "its camera sees the whole yard (%d seen, missed: %s)" % [seen, ", ".join(missed)])
 

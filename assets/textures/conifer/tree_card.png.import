@@ -2,17 +2,18 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cgaqr8sub3exp"
-path.s3tc="res://.godot/imported/pine_sapling_small_twig_arm_1k.jpg-e4bdba3ec0ccb411571c3b5ecefaf741.s3tc.ctex"
+uid="uid://c6bk02o5gt2tf"
+path.s3tc="res://.godot/imported/tree_card.png-d99f3bd8570f53714668a06d91ded16a.s3tc.ctex"
+path.etc2="res://.godot/imported/tree_card.png-d99f3bd8570f53714668a06d91ded16a.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 
 [deps]
 
-source_file="res://assets/models/env/pine_sapling_small/textures/pine_sapling_small_twig_arm_1k.jpg"
-dest_files=["res://.godot/imported/pine_sapling_small_twig_arm_1k.jpg-e4bdba3ec0ccb411571c3b5ecefaf741.s3tc.ctex"]
+source_file="res://assets/textures/conifer/tree_card.png"
+dest_files=["res://.godot/imported/tree_card.png-d99f3bd8570f53714668a06d91ded16a.s3tc.ctex", "res://.godot/imported/tree_card.png-d99f3bd8570f53714668a06d91ded16a.etc2.ctex"]
 
 [params]
 
@@ -27,8 +28,8 @@ compress/normal_map=0
 compress/channel_pack=0
 mipmaps/generate=true
 mipmaps/limit=-1
-mipmaps/preserve_alpha_test_coverage=false
-mipmaps/alpha_test_threshold=0.5
+mipmaps/preserve_alpha_test_coverage=true
+mipmaps/alpha_test_threshold=0.42
 roughness/mode=0
 roughness/src_normal=""
 process/channel_remap/red=0
@@ -41,4 +42,4 @@ process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
-detect_3d/compress_to=0
+detect_3d/compress_to=1
