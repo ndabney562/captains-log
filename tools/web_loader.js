@@ -48,6 +48,23 @@ function keepingFetch(fetch, caches, files) {
 	};
 }
 
+// The title picture stays up until the game calls captainsLogReady (ShaderWarmup does), or until the wait runs out.
+function whenReady(page, show, wait = 30000) {
+	let done = false;
+	const once = () => {
+		if (!done) {
+			done = true;
+			show();
+		}
+	};
+	page.captainsLogReady = once;
+	if (page.captainsLogIsReady) {
+		once();
+	} else {
+		setTimeout(once, wait);
+	}
+}
+
 if (typeof module !== 'undefined') {
-	module.exports = { pickPack, configure, keepingFetch };
+	module.exports = { pickPack, configure, keepingFetch, whenReady };
 }

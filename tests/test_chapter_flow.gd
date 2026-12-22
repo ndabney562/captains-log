@@ -41,6 +41,7 @@ func _initialize() -> void:
 	md.upgrades.save_path = SAVE
 	md.upgrades.chapters_done = 0
 	md.upgrades.grades = {}
+	md.upgrades.set("picks_owed", 0)
 	for id: String in md.upgrades.unlocked: md.upgrades.unlocked[id] = false
 	for i in 40: await process_frame
 	md.throne.set_process(false)  # the test says when time passes inside
@@ -62,6 +63,14 @@ func _initialize() -> void:
 	await ticks(3)
 	check(md.phase == "flying" and not md.drone.parked and md.drone.global_position.y < 4.0, "Launch starts on the pad")
 	check(hud._goal.text.contains("[b]toilet paper[/b]"), "the goal names it in gold")
+	var redone := [0]
+	var count := func() -> void: redone[0] += 1
+	hud._tip.theme_changed.connect(count)
+	hud._goal.finished.connect(count)
+	await ticks(20)
+	check(redone[0] == 0, "words that stay the same are not laid out again (%d times in 20 frames)" % redone[0])
+	hud._tip.theme_changed.disconnect(count)
+	hud._goal.finished.disconnect(count)
 	var before := md.throne.composure_pct
 	await ticks(60)
 	check(md.throne.composure_pct < before, "dignity runs down while you fly")
@@ -118,12 +127,32 @@ func _initialize() -> void:
 	md.throne._process(0.016)
 	await ticks(2)
 	check(hud.page_name == "end" and md.upgrades.chapters_done == 1, "full relief ends the chapter and saves it")
-	hud.next_chosen.emit()
+	# Closing the game on this page must not lose the free upgrade.
+	var again := UpgradeManager.new()
+	again.save_path = SAVE
+	again.load_stats()
+	check(again.get("picks_owed") == 1, "the free upgrade is saved with the chapter")
+	again.free()
+	# A save from before picks were kept: two chapters done, one upgrade fitted, so one was lost.
+	var old := ConfigFile.new()
+	old.set_value("story", "chapters_done", 2)
+	old.set_value("upgrades", UpgradeManager.CATALOG[0]["id"], true)
+	old.save("user://test_old_save.cfg")
+	var older := UpgradeManager.new()
+	older.save_path = "user://test_old_save.cfg"
+	older.load_stats()
+	check(older.picks_owed == 1, "an older save gets back the upgrade it lost")
+	older.free()
+	DirAccess.remove_absolute("user://test_old_save.cfg")
+	hud.title_chosen.emit()
 	await ticks(1)
-	check(hud.page_name == "upgrades", "then you pick an upgrade")
+	hud.chapter_chosen.emit(1)
+	await ticks(1)
+	check(hud.page_name == "upgrades", "leaving first, you still pick an upgrade before the next chapter")
 	hud.upgrade_chosen.emit(1)
 	await ticks(1)
 	check(md.drone.upgrade_waterproof and hud.page_name == "log", "it is fitted, and the next page opens")
+	check(md.chapter_i == 1 and md.upgrades.get("picks_owed") == 0, "the page of the chapter you chose, and nothing more is owed")
 	var said := StoryChapters.TEXTS[0]["replies"][1]["later"] as String
 	var seen := false
 	for l: Label in hud._page.find_children("*", "Label", true, false): seen = seen or l.text == said

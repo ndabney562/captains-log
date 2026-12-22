@@ -20,6 +20,10 @@ func hold_space(down: bool) -> void:
 func wait(steps: int) -> void:
 	for i in steps: await physics_frame
 
+func _launch(md: MissionDirector) -> void:
+	md.throne.waiting_for_supply = true
+	md.launch_drone_from_throne()
+
 func _initialize() -> void:
 	create_timer(50.0, true).timeout.connect(quit.bind(1))
 	var yard: Node = load("res://scenes/homestead_main.tscn").instantiate()
@@ -46,6 +50,26 @@ func _initialize() -> void:
 	await wait(60)
 	hold_space(false)
 	check(md.drone.global_position.y > before + 1.0, "and then it climbs when asked")
+	# Still holding Space from pushing is not asking to climb.
+	md.begin_chapter(0)
+	hold_space(true)
+	await wait(10)
+	_launch(md)
+	await wait(60)
+	check(md.drone.global_position.y < pad.y + 0.6, "Space held since pushing does not climb at launch (%.1f m up)" % (md.drone.global_position.y - pad.y))
+	hold_space(false)
+	await wait(5)
+	before = md.drone.global_position.y
+	hold_space(true)
+	await wait(60)
+	hold_space(false)
+	check(md.drone.global_position.y > before + 1.0, "pressing it again does")
+	# Coming back from a pause, the first jump of the mouse is not a turn.
+	md.drone._mouse_grace = 0.0
+	md.hud.touch = false
+	md.hud.show_pause()
+	md.hud.resume()
+	check(md.drone._mouse_grace > 0.2, "resuming ignores the first jump of the mouse")
 	# The F key takes the same road as the button.
 	md.begin_chapter(0)
 	await wait(10)

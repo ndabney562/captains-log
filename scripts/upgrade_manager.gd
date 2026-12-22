@@ -63,6 +63,8 @@ var master_vol: float = 0.85
 ## Chapters finished in a row from the first; the next one is open.
 var chapters_done: int = 0
 var grades: Dictionary = {}
+## Free upgrades earned by finishing chapters and not chosen yet.
+var picks_owed: int = 0
 ## What the last excuse you texted turned into, for the next log page.
 var last_excuse_line: String = ""
 var save_path: String = SAVE_PATH
@@ -70,7 +72,9 @@ var save_path: String = SAVE_PATH
 func _ready() -> void:
 	load_stats()
 
+## One free upgrade for each chapter but the last, the first time it is finished.
 func finish_chapter(i: int, grade: String) -> void:
+	if i >= chapters_done and i < StoryChapters.count() - 1: picks_owed += 1
 	chapters_done = maxi(chapters_done, i + 1)
 	if not grades.has(i) or grade < str(grades[i]):  # "A" sorts before "B"
 		grades[i] = grade
@@ -81,12 +85,16 @@ func grant(index: int) -> bool:
 	if index < 0 or index >= CATALOG.size() or has_upgrade(CATALOG[index]["id"]):
 		return false
 	unlocked[CATALOG[index]["id"]] = true
+	picks_owed = maxi(0, picks_owed - 1)
 	save_stats()
 	upgrades_changed.emit(unlocked)
 	return true
 
 func all_unlocked() -> bool:
 	return not unlocked.values().has(false)
+
+func pick_waiting() -> bool:
+	return picks_owed > 0 and not all_unlocked()
 
 func has_upgrade(id: String) -> bool:
 	return bool(unlocked.get(id, false))
@@ -137,6 +145,7 @@ func save_stats() -> void:
 	cfg.set_value("settings", "master_vol", master_vol)
 	cfg.set_value("story", "chapters_done", chapters_done)
 	cfg.set_value("story", "grades", grades)
+	cfg.set_value("story", "picks_owed", picks_owed)
 	cfg.set_value("story", "last_excuse_line", last_excuse_line)
 	for k in unlocked.keys():
 		cfg.set_value("upgrades", k, unlocked[k])
@@ -161,3 +170,6 @@ func load_stats() -> void:
 	last_excuse_line = str(cfg.get_value("story", "last_excuse_line", ""))
 	for k in unlocked.keys():
 		unlocked[k] = bool(cfg.get_value("upgrades", k, false))
+	# Saves from before picks were kept: whatever is missing was lost by closing the game too early.
+	var missing := mini(chapters_done, StoryChapters.count() - 1) - unlocked.values().count(true)
+	picks_owed = maxi(0, int(cfg.get_value("story", "picks_owed", missing)))

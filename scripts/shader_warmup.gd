@@ -83,6 +83,9 @@ func _input(_event: InputEvent) -> void:
 
 func _exit_tree() -> void:
 	get_tree().root.gui_disable_input = false
+	# On the web a picture of the title covers all this until now (tools/web_loader.js, whenReady).
+	if OS.has_feature("web"):
+		JavaScriptBridge.eval("window.captainsLogIsReady = true; if (window.captainsLogReady) window.captainsLogReady();", true)
 
 func _process(_delta: float) -> void:
 	_frame += 1

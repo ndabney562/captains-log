@@ -1,7 +1,9 @@
 """python3 -m unittest tests/test_finish_web_build.py: the exported page gets the loader, and a heavy download stops the build."""
 import os, subprocess, sys, tempfile, unittest
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-PAGE = '<script src="index.js"></script><script>\nconst GODOT_CONFIG = {"fileSizes":{"index.pck":3,"index.wasm":4}};\nconst engine = new Engine(GODOT_CONFIG);\n</script>'
+SPLASH = '<img id="status-splash" class="show-image--true fullsize--true use-filter--true" src="index.png" alt="">'
+HIDE = "setStatusMode('hidden');"
+PAGE = '<head></head>' + SPLASH + '<script src="index.js"></script><script>\nconst GODOT_CONFIG = {"fileSizes":{"index.pck":3,"index.wasm":4}};\nconst engine = new Engine(GODOT_CONFIG);\nengine.startGame({}).then(() => {' + HIDE + '}, f);\n</script>'
 
 class FinishWebBuild(unittest.TestCase):
     def build(self, page=PAGE, phone=b"phone", env=None):
@@ -18,6 +20,21 @@ class FinishWebBuild(unittest.TestCase):
         self.assertLess(page.index("function pickPack"), page.index("new Engine(GODOT_CONFIG)"))
         self.assertEqual(page.count("new Engine("), 1)
         self.assertNotIn("__FILES__", page)
+
+    def test_title_picture_shows_before_the_game(self):
+        _, page, d = self.build()
+        self.assertNotIn(SPLASH, page)
+        self.assertLess(page.index('src="title-name.webp"'), page.index('src="index.js"'))
+        sent = 0
+        for name in ("title-wide.webp", "title-tall.webp", "title-name.webp"):
+            self.assertIn(name, page)
+            sent += os.path.getsize(os.path.join(d, name))
+        self.assertLess(sent, 500_000)
+
+    def test_title_picture_stays_until_the_game_is_ready(self):
+        _, page, _ = self.build()
+        self.assertIn("whenReady(window, () => " + HIDE[:-1] + ");", page)
+        self.assertEqual(page.count(HIDE[:-1]), 1)
 
     def test_small_icon(self):
         _, _, d = self.build()

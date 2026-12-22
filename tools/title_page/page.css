@@ -1,0 +1,14 @@
+/* Same places and sizes as the game's own title (FPVHud.show_title), so the change-over does not jump. */
+#title-page { position: absolute; inset: 0; overflow: hidden; --p: clamp(.8px, min(100vw / 852, 100vh / 393), 1.9px); }
+#title-view { width: 100%; height: 100%; object-fit: cover; display: block; }
+#title-page::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, #0b150800 40%, #0b150861 56%, #0b1508b8 72%, #0b1508d9); }
+#title-name { position: absolute; z-index: 1; width: calc(218 * var(--p)); right: calc(97 * var(--p)); top: calc(50% - 168.5 * var(--p)); }
+#status #status-progress { --p: clamp(.8px, min(100vw / 852, 100vh / 393), 1.9px); z-index: 1; margin: 0; left: auto; width: calc(150 * var(--p)); right: calc(131 * var(--p)); top: calc(50% + 14 * var(--p)); bottom: auto; animation: title-wait 1.8s ease-in-out infinite; }
+#status-notice { position: relative; }
+@keyframes title-wait { 50% { opacity: .45; } }
+@media (orientation: portrait) {
+	#title-page, #status #status-progress { --p: clamp(.8px, 100vw / 390, 1.9px); }
+	#title-page::after { background: linear-gradient(#0b150800 42%, #0b1508b3 62%, #0b1508e0); }
+	#title-name { width: calc(234 * var(--p)); right: calc(50% - 117 * var(--p)); top: calc(100% - 414.5 * var(--p)); }
+	#status #status-progress { right: calc(50% - 75 * var(--p)); top: calc(100% - 226 * var(--p)); }
+}
