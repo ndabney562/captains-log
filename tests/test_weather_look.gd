@@ -32,6 +32,9 @@ func _init() -> void:
 		check(env.fog_sky_affect >= 0.8 and sun.light_energy < 1.0, "night hides the day sky and dims the sun")
 		look.apply(env, sun, 0)
 		check(snapshot(env, sun) == day, "clear weather returns to the same daylight")
+		sun.light_energy = 9.0
+		look.apply(null, sun, 0)
+		check(is_equal_approx(sun.light_energy, day[7]), "the sun is set even when the scene has no environment")
 		sun.free()
 	for file in ["res://scripts/mission_director.gd", "res://scripts/homestead_world_builder.gd"]:
 		var code := FileAccess.get_file_as_string(file)

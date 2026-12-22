@@ -132,8 +132,7 @@ func _upgrade_cinematic_lighting() -> void:
 	var sun := get_node_or_null("../SunLight") as DirectionalLight3D
 	if sun != null:
 		sun.rotation_degrees = Vector3(-24.0, 42.0, 0.0)
-		if we != null and we.environment != null:
-			WeatherLook.apply(we.environment, sun, 0)
+		WeatherLook.apply(we.environment if we != null else null, sun, 0)
 		sun.shadow_enabled = true
 		var light := is_light_renderer()
 		sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS if light else DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS

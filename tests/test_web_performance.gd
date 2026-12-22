@@ -33,7 +33,7 @@ func size_of(path: String) -> Vector3:
 
 func _init() -> void:
 	const ENV := "res://assets/models/env/%s/%s_1k.gltf"
-	var budget := {"fir_sapling": 90000, "pine_sapling_small": 90000, "fir_sapling_far": 26000, "pine_sapling_small_far": 26000,
+	var budget := {"fir_sapling": 83000, "pine_sapling_small": 80000, "fir_sapling_far": 26000, "pine_sapling_small_far": 26000,
 		"shrub_01": 9000, "shrub_02": 12000, "dead_tree_trunk": 6000, "tree_stump_01": 4000, "rock_moss_set_01": 10000,
 		"grass_medium_01": 8000, "fern_02": 7000, "Lantern_01": 7000}
 	for model: String in budget:

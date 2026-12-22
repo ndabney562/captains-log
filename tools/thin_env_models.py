@@ -1,7 +1,9 @@
 """Make the Poly Haven plants, rocks and logs light enough for the browser build.
 
 Run:  blender -b --python tools/thin_env_models.py -- <src_env_dir> <out_env_dir> <model> [...]
-Source files are the untouched Poly Haven 1k glTFs (in git at 5fcdb81). Conifers swap each
+Source files are the untouched Poly Haven 1k glTFs. The repo now holds the thinned ones, so take the
+originals from git first:  git archive 5fcdb81 assets/models/env | tar -x -C <empty dir>
+and pass <empty dir>/assets/models/env as <src_env_dir>. Conifers swap each
 modelled needle for a two-triangle card and keep a share of them, widened to hold the silhouette.
 Everything else uses Blender's collapse decimate. Textures and materials are not changed.
 """

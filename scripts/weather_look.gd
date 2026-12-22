@@ -22,6 +22,8 @@ static func apply(env: Environment, sun: DirectionalLight3D, weather_idx: int) -
 	var look: Dictionary = LOOKS[clampi(weather_idx, 0, LOOKS.size() - 1)]
 	sun.light_color = look.sun_color
 	sun.light_energy = look.sun
+	if env == null:
+		return
 	env.tonemap_exposure = look.exposure
 	env.fog_light_color = look.fog_color
 	env.fog_light_energy = look.fog_energy
