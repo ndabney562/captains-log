@@ -25,6 +25,7 @@ func _init() -> void:
 		look.apply(env, sun, 0)
 		var day := snapshot(env, sun)
 		check(env.fog_sky_affect <= 0.2, "day fog leaves the blue sky visible")
+		check(exp(-env.fog_density * 250.0) >= 0.55, "hills 250 m away keep most of their own color by day")
 		check(env.tonemap_exposure * sun.light_energy <= 1.5, "day sun and exposure do not burn out white surfaces")
 		look.apply(env, sun, 1)
 		check(env.fog_sky_affect >= 0.8, "rain hides the blue sky")

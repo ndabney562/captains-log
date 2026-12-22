@@ -6,7 +6,7 @@ extends RefCounted
 const LOOKS := [
 	{ # Clear golden afternoon
 		"sun_color": Color(1.0, 0.86, 0.64), "sun": 1.7, "exposure": 0.80,
-		"fog_color": Color(0.94, 0.78, 0.58), "fog_energy": 0.7, "fog_density": 0.0040, "fog_sky": 0.15,
+		"fog_color": Color(0.94, 0.78, 0.58), "fog_energy": 0.7, "fog_density": 0.0021, "fog_sky": 0.15,
 	},
 	{ # Rain
 		"sun_color": Color(0.76, 0.84, 0.94), "sun": 0.9, "exposure": 0.78,

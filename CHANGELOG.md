@@ -4,6 +4,9 @@ All notable changes to **Outhouse Airlift** are documented here.
 
 ## [Unreleased]
 ### Fixed
+- The conifers are full-size firs with real needles. They used to be 1 m sapling scans stretched 3 to 8 times, so the needles looked like paper strips.
+- The grass is green in the evening sun instead of yellow.
+- Wooded hills rise all round the yard. The ground used to stop at a flat dark band.
 - Flights no longer freeze the first time an effect or lamp appears: the yard is prepared behind a short "Getting the yard ready" screen.
 - The grass no longer breaks up into black specks, near or far.
 - The drone no longer has tall needles sticking out of it.

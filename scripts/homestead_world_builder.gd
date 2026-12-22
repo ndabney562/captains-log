@@ -4,7 +4,7 @@ class_name HomesteadWorldBuilder
 ## Studio PNW Homestead Environment & Photogrammetry World Builder (Godot 4.8 Forward+)
 ## Zero programmer-art primitives, MS Paint fronds, or neon tubes:
 ## - Sculpted 136x136 undulating terrain with 2K Poly Haven 3-layer PBR splat shader + rain wetness
-## - 13 real CC0 Poly Haven photogrammetry 3D models (pine & fir conifers, ferns, grass clumps,
+## - 13 real CC0 Poly Haven photogrammetry 3D models (ferns, grass clumps,
 ##   mossy boulders, shrubs, fallen logs, stumps, moss, rustic lantern, wooden table, barrel)
 ## - Architectural cabin porch (posts, railings, steps, framed 4-pane windows, eaves) & framed shed
 ## - Grounded warm SpotLight3D supply lighting + cinematic Forward+ lighting (ACES Filmic, SSIL)
@@ -33,7 +33,13 @@ var _rain_particles: GPUParticles3D
 var _terrain_mat: ShaderMaterial
 var _drone: DroneController
 var _mission: MissionDirector
-const CONIFER_NEAR_M := 15.0
+## The modelled ground is a square this far each way from its middle; the hills start at its edge.
+const YARD_HALF_M := 68.0
+const YARD_CENTER_Z := -20.0
+const HILLS_END_M := 420.0
+## The scanned ground is dry and brown. This share of it takes on a leaf green of the same brightness.
+const GRASS_GREEN := Color(0.66, 1.05, 0.44)
+const GRASS_GREEN_MIX := 0.72
 
 var _time: float = 0.0
 var _wetness_cur: float = 0.0
@@ -63,7 +69,21 @@ static func get_terrain_height(x: float, z: float) -> float:
 	if d_mud < 2.4:
 		var t: float = 1.0 - (d_mud / 2.4)
 		h -= t * t * 0.14
-	return h
+	return h + hill_rise(x, z)
+
+## Metres outside the yard's square of modelled ground.
+static func _outside(x: float, z: float) -> float:
+	return Vector2(maxf(0.0, absf(x) - YARD_HALF_M), maxf(0.0, absf(z - YARD_CENTER_Z) - YARD_HALF_M)).length()
+
+## Height added by the wooded hills around the yard: nothing inside it, then two ridges, one behind the other.
+static func hill_rise(x: float, z: float) -> float:
+	var d := _outside(x, z)
+	if d <= 0.0:
+		return 0.0
+	var a := atan2(z - YARD_CENTER_Z, x)
+	var near := 24.0 + 7.0 * sin(a * 3.0 + 0.7) + 5.0 * sin(a * 7.0 + 2.1) + 2.5 * sin(a * 17.0)
+	var far := 78.0 + 22.0 * sin(a * 2.0 + 2.4) + 13.0 * sin(a * 5.0 + 0.4) + 6.0 * sin(a * 11.0 + 1.3) + 2.5 * sin(a * 29.0)
+	return near * smoothstep(0.0, 75.0, d) + (far - near) * smoothstep(95.0, 290.0, d)
 
 func _ready() -> void:
 	_drone = get_node_or_null(drone_path) as DroneController
@@ -80,7 +100,8 @@ func _ready() -> void:
 	_build_windmill_and_crates(wood_mat, tin_mat)
 	_build_homestead_windsock(wood_mat)
 	_build_photogrammetry_env()
-	_build_photogrammetry_forest()
+	_build_forest()
+	_build_hills()
 	_build_inlaw_bbq_party(wood_mat)
 	_build_beacons_and_tether()
 	_build_rain_particles()
@@ -153,9 +174,9 @@ func _build_sculpted_terrain() -> void:
 			n.visible = false
 
 	var grid: int = 96
-	var size: float = 136.0
+	var size: float = YARD_HALF_M * 2.0
 	var half: float = size * 0.5
-	var z_off: float = -20.0
+	var z_off: float = YARD_CENTER_Z
 
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -196,6 +217,9 @@ func _build_sculpted_terrain() -> void:
 	_terrain_mat = ShaderMaterial.new()
 	if ResourceLoader.exists("res://shaders/homestead_terrain.gdshader"):
 		_terrain_mat.shader = load("res://shaders/homestead_terrain.gdshader")
+		_terrain_mat.set_shader_parameter("grass_green", Vector3(GRASS_GREEN.r, GRASS_GREEN.g, GRASS_GREEN.b))
+		_terrain_mat.set_shader_parameter("grass_green_mix", GRASS_GREEN_MIX)
+		_terrain_mat.set_shader_parameter("yard", Vector3(0.0, YARD_CENTER_Z, YARD_HALF_M))
 		_bind_tex(_terrain_mat, "grass_albedo", "res://assets/textures/forest_ground/albedo.jpg")
 		_bind_tex(_terrain_mat, "grass_normal", "res://assets/textures/forest_ground/normal.jpg")
 		_bind_tex(_terrain_mat, "grass_rough",  "res://assets/textures/forest_ground/roughness.jpg")
@@ -285,20 +309,6 @@ func _spawn_ground_plant(res_path: String, parent: Node3D, pos: Vector3, rot_y: 
 	_set_geometry(plant, func(g: GeometryInstance3D) -> void:
 		g.visibility_range_end = max_dist
 		g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
-
-## Places a conifer as two models that swap by distance: <model>_1k.gltf (real needles) is drawn
-## up to CONIFER_NEAR_M, and <model>_far_1k.gltf (wide cards) from there on.
-func spawn_conifer(near_path: String, parent: Node3D, pos: Vector3, rot_y: float, scl: float, casts_shadow: bool) -> void:
-	var far := _spawn_gltf(near_path.replace("_1k.gltf", "_far_1k.gltf"), parent, pos, rot_y, scl)
-	var near := _spawn_gltf(near_path, parent, pos, rot_y, scl)
-	if far == null or near == null:
-		return
-	_set_geometry(near, func(g: GeometryInstance3D) -> void:
-		g.visibility_range_end = CONIFER_NEAR_M)
-	_set_geometry(far, func(g: GeometryInstance3D) -> void:
-		g.visibility_range_begin = CONIFER_NEAR_M
-		if not casts_shadow:
-			g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
 
 func _spawn_gltf(res_path: String, parent: Node3D, pos: Vector3, rot_y: float = 0.0, scl: float = 1.0) -> Node3D:
 	if not ResourceLoader.exists(res_path):
@@ -661,51 +671,121 @@ func _build_photogrammetry_env() -> void:
 		var gy: float = get_terrain_height(gx, gz)
 		_spawn_ground_plant(grass_p, env_root, Vector3(gx, gy - 0.02, gz), rng.randf() * TAU, rng.randf_range(1.1, 1.9), 22.0)
 
-func _build_photogrammetry_forest() -> void:
-	var forest := Node3D.new()
-	forest.name = "PNWPhotogrammetryConifers"
-	add_child(forest)
-
-	var pine_path: String = "res://assets/models/env/pine_sapling_small/pine_sapling_small_1k.gltf"
-	var fir_path: String = "res://assets/models/env/fir_sapling/fir_sapling_1k.gltf"
-
+## Where every full tree stands, how it is turned and how big it is.
+static func conifer_spots() -> Array[Transform3D]:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 42077
+	# Hand-placed trees framing the flight corridor, then woods that thicken away from the yard
+	var spots: Array[Vector2] = [Vector2(-12.5, -9.5), Vector2(12.5, -11.0), Vector2(8.5, -23.5),
+		Vector2(-8.4, -33.0), Vector2(9.0, -35.5), Vector2(-7.2, -46.5), Vector2(6.6, -47.5)]
+	var tries := 0
+	while spots.size() < 135 and tries < 4000:
+		tries += 1
+		var angle := rng.randf() * TAU
+		var r := lerpf(17.0, 66.0, sqrt(rng.randf()))
+		var p := Vector2(cos(angle) * r, YARD_CENTER_Z - 2.0 + sin(angle) * r)
+		if p.y > -52.0 and p.y < 34.0 and absf(p.x) < 13.0: continue  # trail, house and grill
+		if p.distance_to(Vector2(-10.0, -22.0)) < 8.0: continue  # shed
+		if spots.any(func(q: Vector2) -> bool: return q.distance_to(p) < 3.6): continue
+		spots.append(p)
+	var out: Array[Transform3D] = []
+	for i in spots.size():
+		var p := spots[i]
+		var scl := rng.randf_range(0.62, 0.82) if i < 7 else rng.randf_range(0.7, 1.15)
+		# Low where the evening sun comes from, so that shadows stop short of the grill and the trail
+		var room := (p - Vector2(clampf(p.x, -5.0, 5.0), clampf(p.y, -38.0, -5.0))).dot(Vector2(0.67, 0.74))
+		if room > 0.0 and p.y > -44.0:
+			scl = minf(scl, maxf(0.30, room * 0.42 / ConiferBuilder.HEIGHTS[i % ConiferBuilder.VARIANTS]))
+		out.append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(scl, scl * rng.randf_range(0.92, 1.1), scl)),
+			Vector3(p.x, get_terrain_height(p.x, p.y) - 0.06, p.y)))
+	return out
 
-	# Curated hero conifers framing the flight corridor + 31 perimeter woods conifers (38 total)
-	var coords: Array[Vector2] = [
-		Vector2(-12.5, -9.5), Vector2(12.5, -11.0), Vector2(7.0, -23.5),  # each model is a group, up to 8 m wide
-		Vector2(-7.2, -33.0), Vector2(8.0, -35.5), Vector2(-5.2, -45.0), Vector2(5.4, -45.5)
-	]
-	for i in 34:
-		var angle: float = (float(i) / 34.0) * TAU + rng.randf_range(-0.08, 0.08)
-		var rx: float = cos(angle) * rng.randf_range(13.0, 32.0)
-		var rz: float = -22.0 + sin(angle) * rng.randf_range(21.0, 34.0)
-		if absf(rx) < 6.8 and rz > -43.5 and rz < 12.0:
-			continue
-		if rz > -8.0 and absf(rx) < 15.0:
-			continue
-		if Vector2(rx + 10.0, rz + 22.0).length() < 5.5:
-			continue
-		coords.append(Vector2(rx, rz))
+func _build_forest() -> void:
+	var forest := Node3D.new()
+	forest.name = "Conifers"
+	add_child(forest)
+	# Neighbours share one draw call, split by direction so that trees behind the camera are skipped.
+	const SECTORS := 8
+	var groups := {}
+	var spots := conifer_spots()
+	for i in spots.size():
+		var p := spots[i].origin
+		var sector := int(fposmod(atan2(p.z - YARD_CENTER_Z, p.x), TAU) / TAU * SECTORS) % SECTORS
+		groups.get_or_add(Vector2i(sector, i % ConiferBuilder.VARIANTS), []).append(spots[i])
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 5150
+	for key: Vector2i in groups:
+		_scatter(forest, ConiferBuilder.mesh(key.y), groups[key], rng)
 
-	for idx in coords.size():
-		var c2: Vector2 = coords[idx]
-		var gy: float = get_terrain_height(c2.x, c2.y)
-		var model_path: String = pine_path if (idx % 2 == 0) else fir_path
-		var scl: float = rng.randf_range(3.2, 5.8)
-		spawn_conifer(model_path, forest, Vector3(c2.x, gy - 0.12, c2.y), rng.randf() * TAU, scl, true)
+## Draws many copies of one mesh at once, each a slightly different green.
+func _scatter(parent: Node3D, mesh: Mesh, places: Array, rng: RandomNumberGenerator) -> MultiMeshInstance3D:
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_colors = true
+	mm.mesh = mesh
+	mm.instance_count = places.size()
+	for i in places.size():
+		mm.set_instance_transform(i, places[i])
+		var b := rng.randf_range(0.80, 1.12)
+		mm.set_instance_color(i, Color(b * rng.randf_range(0.92, 1.10), b, b * rng.randf_range(0.88, 1.06)))
+	var node := MultiMeshInstance3D.new()
+	node.multimesh = mm
+	parent.add_child(node)
+	return node
 
-	# Tall outer ridge conifer wall framing the horizon
-	for j in 24:
-		var a2: float = (float(j) / 24.0) * TAU + rng.randf_range(-0.06, 0.06)
-		var ox: float = cos(a2) * rng.randf_range(27.0, 44.0)
-		var oz: float = -24.0 + sin(a2) * rng.randf_range(27.0, 44.0)
-		if oz > -8.0 and absf(ox) < 16.0:
-			continue
-		var ogy: float = get_terrain_height(ox, oz)
-		var m2: String = fir_path if (j % 2 == 0) else pine_path
-		spawn_conifer(m2, forest, Vector3(ox, ogy - 0.18, oz), rng.randf() * TAU, rng.randf_range(5.4, 8.6), not is_light_renderer())
+## Wooded hills from the edge of the yard to HILLS_END_M, so the world never stops at a bare edge.
+func _build_hills() -> void:
+	const AROUND := 160
+	var rings: Array[float] = [-3.0, 0.0, 4.0, 9.0, 16.0, 25.0, 36.0, 50.0, 66.0, 84.0, 105.0, 130.0, 160.0, 195.0, 235.0, 280.0, 330.0]
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for d in rings:
+		for i in AROUND + 1:
+			var p := _hill_point(TAU * i / AROUND, d)
+			st.set_uv(p * 0.1)
+			st.add_vertex(Vector3(p.x, get_terrain_height(p.x, p.y) - (0.5 if d < 0.0 else 0.0), p.y))
+	for r in rings.size() - 1:
+		for i in AROUND:
+			var a := r * (AROUND + 1) + i
+			var b := a + AROUND + 1
+			for k: int in [a, b, a + 1, a + 1, b, b + 1]:
+				st.add_index(k)
+	st.generate_normals()
+	st.generate_tangents()
+	var hills := MeshInstance3D.new()
+	hills.name = "Hills"
+	hills.mesh = st.commit()
+	hills.material_override = _terrain_mat
+	hills.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(hills)
+	var body := StaticBody3D.new()
+	body.name = "HillsCollisionBody"
+	var col := CollisionShape3D.new()
+	col.shape = hills.mesh.create_trimesh_shape()
+	body.add_child(col)
+	add_child(body)
+
+	# From this far a tree is a picture of itself on two crossed cards.
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 8080
+	var places: Array = [[], []]
+	for i in 7000:
+		var d := 330.0 * pow(rng.randf(), 0.72)
+		var p := _hill_point(rng.randf() * TAU, d)
+		var scl := rng.randf_range(0.7, 1.25)
+		places[0 if d < 110.0 else 1].append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * scl),
+			Vector3(p.x, get_terrain_height(p.x, p.y) - 0.3, p.y)))
+	for list: Array in places:
+		var far := _scatter(hills, ConiferBuilder.far_mesh(), list, rng)
+		far.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+## The point `d` metres outside the yard's square, in direction `a` from its middle.
+static func _hill_point(a: float, d: float) -> Vector2:
+	var dir := Vector2(cos(a), sin(a))
+	var edge := YARD_HALF_M / maxf(absf(dir.x), absf(dir.y))
+	# The square's outline rounds off into a circle with distance.
+	var r := lerpf(edge, YARD_HALF_M * 1.2, clampf(d / 80.0, 0.0, 1.0)) + d
+	return Vector2(0.0, YARD_CENTER_Z) + dir * r
 
 func _build_windmill_and_crates(wood_mat: StandardMaterial3D, tin_mat: StandardMaterial3D) -> void:
 	var wm := Node3D.new()

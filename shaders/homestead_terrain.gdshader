@@ -18,6 +18,10 @@ uniform sampler2D mud_normal : hint_normal, filter_linear_mipmap_anisotropic, re
 uniform sampler2D mud_rough  : filter_linear_mipmap_anisotropic, repeat_enable;
 
 uniform float grass_uv_scale = 0.24;
+uniform vec3 grass_green = vec3(0.66, 1.05, 0.44);
+uniform float grass_green_mix = 0.72;
+// Middle x, middle z and half width of the yard. The woods begin outside it.
+uniform vec3 yard = vec3(0.0, -20.0, 68.0);
 uniform float dirt_uv_scale  = 0.34;
 uniform float mud_uv_scale   = 0.45;
 uniform float rain_wetness : hint_range(0.0, 1.0) = 0.0;
@@ -79,7 +83,13 @@ void fragment() {
 	vec2 g_uv1 = wp * grass_uv_scale;
 	vec2 g_uv2 = wp * (grass_uv_scale * 0.37) + vec2(0.41, 0.73);
 	vec3 g_raw = mix(texture(grass_albedo, g_uv1).rgb, texture(grass_albedo, g_uv2).rgb, 0.38);
-	vec3 g_alb = mix(g_raw * vec3(0.92, 1.04, 0.78), vec3(0.195, 0.315, 0.135), 0.24) * mix(0.88, 1.18, n_macro);
+	float g_lum = dot(g_raw, vec3(0.3, 0.6, 0.1));
+	// Greener in the hollows, a little drier in patches
+	float g_mix = grass_green_mix * mix(1.12, 0.80, smoothstep(0.42, 0.68, n_macro));
+	vec3 g_alb = mix(g_raw, grass_green * g_lum, g_mix) * mix(0.66, 0.94, n_macro);
+	// Shady forest floor under the trees on the hills
+	vec2 off = max(abs(wp - yard.xy) - vec2(yard.z - 14.0), 0.0);
+	g_alb = mix(g_alb, g_alb * vec3(0.36, 0.44, 0.40), smoothstep(0.0, 26.0, length(off)));
 	vec3 g_nrm = texture(grass_normal, g_uv1).rgb;
 	float g_rgh = texture(grass_rough, g_uv1).r;
 

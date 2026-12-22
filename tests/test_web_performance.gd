@@ -33,22 +33,19 @@ func size_of(path: String) -> Vector3:
 
 func _init() -> void:
 	const ENV := "res://assets/models/env/%s/%s_1k.gltf"
-	var budget := {"fir_sapling": 83000, "pine_sapling_small": 80000, "fir_sapling_far": 26000, "pine_sapling_small_far": 26000,
-		"shrub_01": 9000, "shrub_02": 12000, "dead_tree_trunk": 6000, "tree_stump_01": 4000, "rock_moss_set_01": 10000,
+	var budget := {"shrub_01": 9000, "shrub_02": 12000, "dead_tree_trunk": 6000, "tree_stump_01": 4000, "rock_moss_set_01": 10000,
 		"grass_medium_01": 8000, "fern_02": 7000, "Lantern_01": 7000}
 	for model: String in budget:
-		var n := tris(ENV % [model.trim_suffix("_far"), model])
+		var n := tris(ENV % [model, model])
 		check(n > 0 and n <= budget[model], "%s: %d triangles (budget %d)" % [model, n, budget[model]])
 
 	# The builder has always placed each file whole, every plant in it included. These are the sizes
 	# of the original, unthinned files, so thinning may not add, drop or move a plant.
-	var original_size := {"fir_sapling": Vector3(2.74, 1.30, 0.83), "pine_sapling_small": Vector3(2.64, 1.30, 0.77),
-		"fir_sapling_far": Vector3(2.74, 1.30, 0.83), "pine_sapling_small_far": Vector3(2.64, 1.30, 0.77),
-		"shrub_01": Vector3(2.59, 0.40, 0.22), "shrub_02": Vector3(6.05, 1.70, 2.29), "dead_tree_trunk": Vector3(3.05, 0.29, 0.28),
+	var original_size := {"shrub_01": Vector3(2.59, 0.40, 0.22), "shrub_02": Vector3(6.05, 1.70, 2.29), "dead_tree_trunk": Vector3(3.05, 0.29, 0.28),
 		"tree_stump_01": Vector3(1.43, 0.57, 1.59), "rock_moss_set_01": Vector3(8.00, 1.77, 6.95),
 		"grass_medium_01": Vector3(5.60, 0.34, 0.33), "fern_02": Vector3(1.97, 0.43, 1.72), "Lantern_01": Vector3(0.12, 0.29, 0.10)}
 	for model: String in original_size:
-		var size := size_of(ENV % [model.trim_suffix("_far"), model])
+		var size := size_of(ENV % [model, model])
 		check((size - original_size[model]).abs().length() < 0.04, "%s keeps its original footprint %s" % [model, size])
 
 	var lantern := (load(ENV % ["Lantern_01", "Lantern_01"]) as PackedScene).instantiate()
@@ -58,21 +55,13 @@ func _init() -> void:
 	check(lantern_surfaces == 2, "lantern keeps its brass and its glass")
 	lantern.free()
 
-	# spawn_conifer and CONIFER_NEAR_M have been in homestead_world_builder.gd (a Node3D) since PR #2:
-	# it loads <model>_1k.gltf up close and <model>_far_1k.gltf past CONIFER_NEAR_M.
-	var builder := HomesteadWorldBuilder.new()
-	for model: String in ["fir_sapling", "pine_sapling_small"]:
-		var spot := Node3D.new()
-		builder.spawn_conifer(ENV % [model, model], spot, Vector3.ZERO, 0.0, 1.0, false)
-		var near_tris := 0
-		var far_tris := 0
-		for g: MeshInstance3D in spot.find_children("*", "MeshInstance3D", true, false):
-			var n := g.mesh.get_faces().size() / 3
-			if g.visibility_range_end == HomesteadWorldBuilder.CONIFER_NEAR_M: near_tris += n
-			if g.visibility_range_begin == HomesteadWorldBuilder.CONIFER_NEAR_M: far_tris += n
-		check(near_tris == tris(ENV % [model, model]) and far_tris == tris(ENV % [model, model + "_far"]), "%s swaps to its far model" % model)
-		spot.free()
-	builder.free()
+	# The woods: every full tree in the yard plus every far one, as the builder places them.
+	var woods := 0
+	var spots := HomesteadWorldBuilder.conifer_spots()
+	for i in spots.size():
+		woods += ConiferBuilder.mesh(i % ConiferBuilder.VARIANTS).get_faces().size() / 3
+	check(woods > 0 and woods <= 450000, "all full trees together: %d triangles (budget 450000)" % woods)
+	check(ConiferBuilder.far_mesh().get_faces().size() / 3 == 4, "a far tree is two cards")
 
 	var src := "res://assets/models/homestead_chimney.glb"
 	var merged := MeshMerger.instantiate(src)
