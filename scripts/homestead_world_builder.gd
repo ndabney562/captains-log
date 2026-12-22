@@ -107,7 +107,6 @@ func _upgrade_cinematic_lighting() -> void:
 		env.background_mode = Environment.BG_SKY
 
 		env.tonemap_mode = Environment.TONE_MAPPER_ACES
-		env.tonemap_exposure = 1.14
 		env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
 		env.ambient_light_sky_contribution = 0.85
 		env.ambient_light_energy = 0.78
@@ -125,22 +124,15 @@ func _upgrade_cinematic_lighting() -> void:
 		# Crisp depth fog that works identically on WebGL2, iOS & macOS
 		env.fog_enabled = true
 		env.fog_mode = Environment.FOG_MODE_EXPONENTIAL
-		env.fog_light_color = Color(0.94, 0.78, 0.58)
-		env.fog_light_energy = 1.15
-		env.fog_density = 0.0055
-		env.fog_aerial_perspective = 0.55
 		env.volumetric_fog_enabled = false
 
-		env.adjustment_enabled = true
-		env.adjustment_brightness = 1.04
-		env.adjustment_contrast = 1.08
-		env.adjustment_saturation = 1.22
+		# No brightness/contrast/saturation boost: it burned out the sky and turned the grass neon
+		env.adjustment_enabled = false
 
 	var sun := get_node_or_null("../SunLight") as DirectionalLight3D
 	if sun != null:
 		sun.rotation_degrees = Vector3(-24.0, 42.0, 0.0)
-		sun.light_color = Color(1.0, 0.86, 0.64)
-		sun.light_energy = 2.15
+		WeatherLook.apply(we.environment if we != null else null, sun, 0)
 		sun.shadow_enabled = true
 		var light := is_light_renderer()
 		sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS if light else DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
@@ -288,8 +280,9 @@ func _spawn_ground_plant(res_path: String, parent: Node3D, pos: Vector3, rot_y: 
 		g.visibility_range_end = max_dist
 		g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
 
-## Conifers carry real needles close up and wide cards past CONIFER_NEAR_M.
-func _spawn_conifer(near_path: String, parent: Node3D, pos: Vector3, rot_y: float, scl: float, casts_shadow: bool) -> void:
+## Places a conifer as two models that swap by distance: <model>_1k.gltf (real needles) is drawn
+## up to CONIFER_NEAR_M, and <model>_far_1k.gltf (wide cards) from there on.
+func spawn_conifer(near_path: String, parent: Node3D, pos: Vector3, rot_y: float, scl: float, casts_shadow: bool) -> void:
 	var far := _spawn_gltf(near_path.replace("_1k.gltf", "_far_1k.gltf"), parent, pos, rot_y, scl)
 	var near := _spawn_gltf(near_path, parent, pos, rot_y, scl)
 	if far == null or near == null:
@@ -701,7 +694,7 @@ func _build_photogrammetry_forest() -> void:
 		var gy: float = get_terrain_height(c2.x, c2.y)
 		var model_path: String = pine_path if (idx % 2 == 0) else fir_path
 		var scl: float = rng.randf_range(3.2, 5.8)
-		_spawn_conifer(model_path, forest, Vector3(c2.x, gy - 0.12, c2.y), rng.randf() * TAU, scl, true)
+		spawn_conifer(model_path, forest, Vector3(c2.x, gy - 0.12, c2.y), rng.randf() * TAU, scl, true)
 
 	# Tall outer ridge conifer wall framing the horizon
 	for j in 24:
@@ -712,7 +705,7 @@ func _build_photogrammetry_forest() -> void:
 			continue
 		var ogy: float = get_terrain_height(ox, oz)
 		var m2: String = fir_path if (j % 2 == 0) else pine_path
-		_spawn_conifer(m2, forest, Vector3(ox, ogy - 0.18, oz), rng.randf() * TAU, rng.randf_range(5.4, 8.6), not is_light_renderer())
+		spawn_conifer(m2, forest, Vector3(ox, ogy - 0.18, oz), rng.randf() * TAU, rng.randf_range(5.4, 8.6), not is_light_renderer())
 
 func _build_windmill_and_crates(wood_mat: StandardMaterial3D, tin_mat: StandardMaterial3D) -> void:
 	var wm := Node3D.new()
