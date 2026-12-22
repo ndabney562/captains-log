@@ -218,6 +218,7 @@ func start_story_session(meal_idx: int) -> void:
 	_run_timer = 0.0
 	if drone != null:
 		drone.battery_pct = 100.0
+		drone.set_parked(true)
 		drone.reset_to_pad()
 	for it: PayloadItem in items:
 		it.respawn_to_table()
@@ -243,6 +244,7 @@ func start_mode(rush: bool) -> void:
 		throne.exit_to_drone_view()
 	if drone != null:
 		drone.battery_pct = 100.0
+		drone.set_parked(false)
 		drone.reset_to_pad()
 		drone._apply_camera_mode()
 	for it: PayloadItem in items:
@@ -257,6 +259,7 @@ func launch_drone_from_throne() -> void:
 		return
 	throne.exit_to_drone_view()
 	drone.reset_to_pad()
+	drone.set_parked(false)
 	drone._apply_camera_mode()
 	if not drone.is_mobile_device:
 		drone._set_mouse_capture(true)
@@ -588,6 +591,7 @@ func _on_payload_delivered(item: PayloadItem, is_skill_shot: bool) -> void:
 	else:
 		stunt_triggered.emit("%s DELIVERED  [%s]" % [item.display_name.to_upper(), grade], "+%d PTS" % pts, Color(0.32, 1.0, 0.68))
 
+	drone.set_parked(is_story_mode)
 	# In Story Mode, snap right back inside the Outhouse to keep pushing toward 100% Relief!
 	if is_story_mode and throne != null:
 		throne.on_supply_delivered(is_skill_shot)

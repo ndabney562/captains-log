@@ -99,6 +99,7 @@ var _scroll_alt_impulse: float = 0.0
 var agl_height: float = 2.0
 var is_perched: bool = false
 var is_mobile_device: bool = false
+var parked: bool = false
 var touch_move: Vector2 = Vector2.ZERO
 var touch_throttle: float = 0.0
 var touch_boost: bool = false
@@ -387,6 +388,8 @@ func cycle_camera_mode() -> void:
 	_apply_camera_mode()
 
 func _unhandled_input(event: InputEvent) -> void:
+	if parked:
+		return
 	if event is InputEventMouseButton and event.pressed:
 		if event.button_index == MOUSE_BUTTON_WHEEL_UP:
 			_scroll_alt_impulse = clampf(_scroll_alt_impulse + 0.65, -1.0, 1.0)
@@ -446,7 +449,17 @@ func _apply_camera_mode() -> void:
 		optics_rect.visible = (cam_mode == CameraMode.FPV) or nvg_on
 	camera_mode_changed.emit(get_camera_mode_name())
 
+## A parked drone stands still and ignores every control, so nothing moves it while nobody is flying.
+func set_parked(on: bool) -> void:
+	parked = on
+	freeze_mode = RigidBody3D.FREEZE_MODE_STATIC
+	freeze = on
+	linear_velocity = Vector3.ZERO
+	angular_velocity = Vector3.ZERO
+
 func _physics_process(delta: float) -> void:
+	if parked:
+		return
 	if _mouse_grace > 0.0:
 		_mouse_grace -= delta
 	if battery_pct <= 0.0:
