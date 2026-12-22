@@ -20,7 +20,7 @@ var _windsock_segs: Array[Node3D] = []
 var _hawk_root: Node3D
 var _hawk_wing_l: Node3D
 var _hawk_wing_r: Node3D
-var _dad_root: Node3D
+var _dad_root: BigDave
 var _dog_root: Node3D
 var _gnomes: Array[RigidBody3D] = []
 var _gnome_bonked: Array[bool] = []
@@ -644,7 +644,7 @@ func _build_photogrammetry_env() -> void:
 		var sx: float = rng.randf_range(-22.0, 22.0)
 		var sz: float = rng.randf_range(-46.0, -5.0)
 		var px: float = sin((sz + 4.0) * 0.16) * 1.45
-		if absf(sx - px) < 3.4:
+		if absf(sx - px) < 3.4 or BigDave.on_the_way(sx, sz, 1.4):
 			continue
 		var gy: float = get_terrain_height(sx, sz)
 		var spath: String = sh1 if i % 2 == 0 else sh2
@@ -674,7 +674,7 @@ func _build_photogrammetry_forest() -> void:
 
 	# Curated hero conifers framing the flight corridor + 31 perimeter woods conifers (38 total)
 	var coords: Array[Vector2] = [
-		Vector2(-8.2, -9.5), Vector2(7.9, -11.5), Vector2(7.0, -23.5),
+		Vector2(-12.5, -9.5), Vector2(12.5, -11.0), Vector2(7.0, -23.5),  # each model is a group, up to 8 m wide
 		Vector2(-7.2, -33.0), Vector2(8.0, -35.5), Vector2(-5.2, -45.0), Vector2(5.4, -45.5)
 	]
 	for i in 34:
@@ -1043,8 +1043,8 @@ func _build_inlaw_bbq_party(wood_mat: StandardMaterial3D) -> void:
 		_gnome_bonked.append(false)
 
 	# 5. Patrolling Father-in-Law ("Big Dave") in Hawaiian BBQ Shirt & White Apron
-	_dad_root = Node3D.new(); _dad_root.name = "BigDaveInLaw"
-	if _spawn_gltf("res://assets/models/bbq_big_dave.glb", _dad_root, Vector3.ZERO, 0.0, 1.0) == null:
+	_dad_root = BigDave.new(); _dad_root.name = "BigDaveInLaw"
+	if not _dad_root.setup(get_terrain_height):
 		var d_torso := MeshInstance3D.new()
 		var dtm := CapsuleMesh.new(); dtm.radius = 0.32; dtm.height = 0.92
 		d_torso.mesh = dtm; d_torso.material_override = red_mat; d_torso.position = Vector3(0.0, 1.05, 0.0); _dad_root.add_child(d_torso)
@@ -1200,12 +1200,6 @@ func _process(delta: float) -> void:
 			_fireflies.emitting = (_mission.weather_idx == 2)
 		if _sun_motes != null:
 			_sun_motes.emitting = (_mission.weather_idx == 0)
-	if _dad_root != null:
-		var dx: float = 3.2 + sin(_time * 0.55) * 2.4
-		var dz: float = -15.5 + cos(_time * 0.42) * 3.8
-		var dy: float = get_terrain_height(dx, dz)
-		_dad_root.position = Vector3(dx, dy + absf(sin(_time * 6.5)) * 0.06, dz)
-		_dad_root.rotation.y = atan2(cos(_time * 0.55) * 2.4 * 0.55, -sin(_time * 0.42) * 3.8 * 0.42)
 	if _dog_root != null:
 		var bx: float = -2.2 + cos(_time * 1.1) * 3.2
 		var bz: float = -6.5 + sin(_time * 1.1) * 2.4

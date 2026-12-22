@@ -2,6 +2,11 @@
 
 All notable changes to **Outhouse Airlift** are documented here.
 
+## [Unreleased]
+### Changed
+- **Big Dave is a realistic man who walks:** he strolls around the barbecue with a recorded walk and stops to look after the grill. He used to be a toy figure that slid through the yard and the laundry.
+- Two conifer groups near the barbecue moved outward, and shrubs no longer grow on his path. Shrubs placed after a skipped one land in new spots.
+
 ## [0.9.0] - 2026-12-20
 ### Added
 - **Procedural `AudioManager` (`scripts/audio_manager.gd`):** zero external assets; every sound is synthesized once into `AudioStreamWAV` (web-safe, plays after the first user gesture). Door-kick bass thud, Mom/Brother-in-Law text chime, gnome bowling clatter, 3.0 m magnetic TP snap, Throne Room flush + delivery fanfare, and a looping 3D Big Dave grill sizzle.
