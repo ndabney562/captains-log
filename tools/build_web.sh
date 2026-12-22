@@ -13,4 +13,6 @@ fi
 mkdir -p "$OUT_DIR"
 echo "Exporting Outhouse Airlift Web (HTML5 / WebGL2)..."
 "$GODOT_BIN" --headless --path "$PROJECT_DIR" --export-release "Web" "$OUT_DIR/index.html"
+"$GODOT_BIN" --headless --path "$PROJECT_DIR" --export-pack "Web Phone" "$OUT_DIR/phone.pck"
+python3 "$PROJECT_DIR/tools/finish_web_build.py" "$OUT_DIR"
 echo "Web build ready at: $OUT_DIR/index.html"

@@ -15,6 +15,7 @@ config/description="Captain's Log — 3D Realistic FPV Drone Delivery Simulator"
 run/main_scene="res://scenes/homestead_main.tscn"
 config/features=PackedStringArray("4.8", "Forward Plus")
 config/icon="res://assets/icons/app_icon.png"
+config/icon.web="res://assets/icons/web_icon.png"
 boot_splash/bg_color=Color(0.043, 0.082, 0.031, 1)
 boot_splash/image="res://assets/icons/loading.png"
 boot_splash/fullsize=true

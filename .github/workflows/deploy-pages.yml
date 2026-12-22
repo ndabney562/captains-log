@@ -42,6 +42,8 @@ jobs:
         run: |
           mkdir -p dist/web
           /tmp/godot/godot --headless --path . --export-release "Web" dist/web/index.html
+          /tmp/godot/godot --headless --path . --export-pack "Web Phone" "$PWD/dist/web/phone.pck"
+          python3 tools/finish_web_build.py dist/web
 
       - name: Upload GitHub Pages artifact
         uses: actions/upload-pages-artifact@v3
