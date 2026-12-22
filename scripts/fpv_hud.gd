@@ -147,19 +147,24 @@ func _wide() -> bool:
 
 func _build_flight() -> void:
 	# The line and the goal stand on each other, between the thumbs: the stick on one side, Drop on the other.
-	var w := minf(484, _screen().x - (352.0 if _wide() else 2 * EDGE))
+	var w := minf(484, _screen().x - (368.0 if _wide() else 2 * EDGE))
 	var low := UiLook.column(8)
 	low.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
 	low.offset_left = -w * 0.5 - (20 if _wide() else 0)
 	low.offset_right = w * 0.5 - (20 if _wide() else 0)
-	low.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	low.offset_bottom = -30 if _wide() else -250
+	if _wide():
+		low.grow_vertical = Control.GROW_DIRECTION_BEGIN
+		low.offset_bottom = -30
+	else:  # held upright the drone is in the middle, so the words go in the sky
+		low.set_anchors_preset(Control.PRESET_CENTER_TOP)
+		low.offset_left = -w * 0.5
+		low.offset_right = w * 0.5
+		low.offset_top = 212
 	_flight.add_child(low)
 	_line = UiLook.wrapped("", 18, w)
 	UiLook.shadow(_line)
-	low.add_child(_line)
 	_goal = UiLook.starred(22)
-	low.add_child(_goal)
+	for l: Control in ([_line, _goal] if _wide() else [_goal, _line]): low.add_child(l)
 
 	_tip_box = PanelContainer.new()
 	_tip_box.add_theme_stylebox_override("panel", UiLook.box(UiLook.DARK, 0, Color.TRANSPARENT, Vector2(14, 9)))
@@ -434,12 +439,13 @@ func show_title(done: int) -> void:
 		g.offsets = PackedFloat32Array([0.40, 0.56, 0.72, 1.0])
 		g.colors = PackedColorArray([Color(green, 0), Color(green, 0.38), Color(green, 0.72), Color(green, 0.85)])
 	else:
-		g.offsets = PackedFloat32Array([0.0, 1.0])
-		g.colors = PackedColorArray([Color(green, 0.62), Color(green, 0.8)])
+		g.offsets = PackedFloat32Array([0.42, 0.62, 1.0])
+		g.colors = PackedColorArray([Color(green, 0), Color(green, 0.7), Color(green, 0.88)])
 	var t := GradientTexture2D.new()
 	t.gradient = g
-	t.width = 256
-	t.height = 4
+	t.width = 256 if _wide() else 4
+	t.height = 4 if _wide() else 256
+	if not _wide(): t.fill_to = Vector2(0, 1)
 	shade.texture = t
 	shade.stretch_mode = TextureRect.STRETCH_SCALE
 	shade.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
@@ -448,25 +454,17 @@ func show_title(done: int) -> void:
 	_page.add_child(shade)
 
 	var v := UiLook.column(0)
-	v.alignment = BoxContainer.ALIGNMENT_CENTER
+	v.alignment = BoxContainer.ALIGNMENT_CENTER if _wide() else BoxContainer.ALIGNMENT_END
 	v.anchor_bottom = 1.0
+	if not _wide(): v.offset_bottom = -44
 	v.anchor_left = 1.0 if _wide() else 0.5
 	v.anchor_right = v.anchor_left
 	v.offset_left = -356.0 if _wide() else -150.0
 	v.offset_right = v.offset_left + 300.0
 	_page.add_child(v)
-	for word in ["Captain's", "Log"]:
-		var l := UiLook.title(word, 92, UiLook.WHITE)
-		l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		# The font's own line is taller than its letters: a fixed box closes the gap.
-		var line := Control.new()
-		line.custom_minimum_size.y = 74
-		v.add_child(line)
-		l.anchor_right = 1.0
-		l.anchor_top = 0.5
-		l.anchor_bottom = 0.5
-		l.grow_vertical = Control.GROW_DIRECTION_BOTH
-		line.add_child(l)
+	var name_ := UiLook.title("Captain's\nLog", 86 if _wide() else 92, UiLook.WHITE)
+	name_.add_theme_constant_override("line_spacing", -20)
+	v.add_child(name_)
 	var gap := Control.new()
 	gap.custom_minimum_size.y = 12
 	v.add_child(gap)

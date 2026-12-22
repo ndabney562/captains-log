@@ -17,6 +17,6 @@
 - **Last test result:** 2026-12-22: all nine `tests/test_*.gd` pass. 2026-12-21, Playwright 1280x800 on a heavily loaded Mac: live flight 7.9 fps before, 23.6 fps after PR #2; a local build with PR #1 as well ran at 64.9 fps. The two "stream that cannot be sampled" audio warnings from 2026-12-20 are gone from the live console. The pointer-lock `pageerror` appears only when the automated window is not in front; with it focused, the lock works after a click.
 
 <!-- hivemind:auto -->
-- **Last commit hash:** 5fcdb81
-- **Model + timestamp:** claude / 2026-12-22T04:41:35-0500
+- **Last commit hash:** 8bb7905
+- **Model + timestamp:** claude / 2026-12-22T08:08:02-0500
 <!-- /hivemind:auto -->

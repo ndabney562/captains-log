@@ -88,7 +88,9 @@ var _rear_leds: Array[StandardMaterial3D] = []
 var _prop_wash: GPUParticles3D
 var _drop_ring: MeshInstance3D
 var _drop_ring_mat: StandardMaterial3D
-var _tp_ribbon: Array[MeshInstance3D] = []
+const TP_JOINTS := 12
+const TP_STEP := 0.11
+var _tp_ribbon: MeshInstance3D
 var _tp_pts: Array[Vector3] = []
 var _was_on_target: bool = false
 var _lock_ping_cd: float = 0.0
@@ -331,21 +333,21 @@ func _build_ballistic_drop_ring() -> void:
 	add_child(_drop_ring)
 
 func _build_tp_ribbon() -> void:
-	var rm := BoxMesh.new()
-	rm.size = Vector3(0.11, 0.015, 0.36)
-	var rmat := StandardMaterial3D.new()
-	rmat.albedo_color = Color(0.98, 0.97, 0.94)
-	rmat.roughness = 0.92
-	for _i: int in 10:
-		var seg := MeshInstance3D.new()
-		seg.top_level = true
-		seg.visible = false
-		seg.mesh = rm
-		seg.material_override = rmat
-		add_child(seg)
-		_tp_ribbon.append(seg)
-		_tp_pts.append(Vector3.ZERO)
-	_tp_ribbon[1].add_to_group(ShaderWarmup.GROUP)
+	var paper := StandardMaterial3D.new()
+	paper.albedo_color = Color(0.86, 0.84, 0.80)
+	paper.roughness = 0.95
+	paper.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_tp_ribbon = MeshInstance3D.new()
+	_tp_ribbon.name = "PaperTrail"
+	_tp_ribbon.top_level = true
+	_tp_ribbon.visible = false
+	_tp_ribbon.mesh = ImmediateMesh.new()
+	_tp_ribbon.material_override = paper
+	_tp_ribbon.custom_aabb = AABB(Vector3.ONE * -3.0, Vector3.ONE * 6.0)
+	add_child(_tp_ribbon)
+	_tp_pts.resize(TP_JOINTS)
+	_draw_tp_ribbon()  # so the warm-up has something to draw
+	_tp_ribbon.add_to_group(ShaderWarmup.GROUP)
 
 func _apply_angular_locks() -> void:
 	axis_lock_angular_x = not is_acro
@@ -626,31 +628,42 @@ func _step_carried_payload(delta: float) -> void:
 	var bank_deg: float = 0.0 if upgrade_gyro_winch else rad_to_deg(maxf(absf(pitch_rad), absf(roll_rad)))
 	carried_item.tick_carried(delta, bank_deg, is_raining and not upgrade_waterproof)
 
+## The loose end of the roll: it hangs, and streams out behind when the drone moves.
 func _update_tp_ribbon(delta: float) -> void:
-	var show_tp: bool = (carried_item != null and carried_item.item_id == "tp")
-	if not show_tp:
-		for seg: MeshInstance3D in _tp_ribbon:
-			seg.visible = false
+	if carried_item == null or carried_item.item_id != "tp":
+		_tp_ribbon.visible = false
 		return
 	var anchor: Vector3 = carried_item.global_position
-	if not _tp_ribbon[0].visible:
-		for i: int in _tp_pts.size():
-			_tp_pts[i] = anchor - Vector3(0.0, 0.0, float(i) * 0.25)
+	if not _tp_ribbon.visible:
+		_tp_ribbon.visible = true
+		for i: int in TP_JOINTS: _tp_pts[i] = anchor + Vector3.DOWN * TP_STEP * i
 	_tp_pts[0] = anchor
-	for i: int in range(1, _tp_pts.size()):
-		var flutter := Vector3(sin(_time * 14.0 + float(i) * 0.9) * 0.14, -0.06, cos(_time * 11.0 + float(i)) * 0.08)
-		var target_p: Vector3 = _tp_pts[i - 1] + (wind_vector * 0.18 + flutter) * delta * 6.0
-		var diff: Vector3 = _tp_pts[i] - _tp_pts[i - 1]
-		if diff.length() > 0.34:
-			diff = diff.normalized() * 0.34
-		_tp_pts[i] = (_tp_pts[i - 1] + diff).lerp(target_p, clampf(delta * 10.0, 0.0, 1.0))
-		var seg: MeshInstance3D = _tp_ribbon[i]
-		seg.visible = true
-		seg.global_position = (_tp_pts[i - 1] + _tp_pts[i]) * 0.5
-		var dir: Vector3 = _tp_pts[i] - _tp_pts[i - 1]
-		if dir.length_squared() > 0.0004:
-			seg.look_at(_tp_pts[i], Vector3.UP)
-	_tp_ribbon[0].visible = false
+	for i: int in range(1, TP_JOINTS):
+		var loose := float(i) / TP_JOINTS
+		var flutter := Vector3(sin(_time * 9.0 - i * 0.8), 0.0, cos(_time * 7.0 - i * 0.9)) * 0.9 * loose
+		var p := _tp_pts[i] + (wind_vector * 0.25 + flutter + Vector3.DOWN * 1.8) * delta
+		var away := p - _tp_pts[i - 1]
+		if away.length_squared() < 0.000001: away = Vector3.DOWN
+		_tp_pts[i] = _tp_pts[i - 1] + away.normalized() * TP_STEP
+	_draw_tp_ribbon()
+
+func _draw_tp_ribbon() -> void:
+	_tp_ribbon.global_transform = Transform3D(Basis.IDENTITY, _tp_pts[0])
+	var paper := _tp_ribbon.mesh as ImmediateMesh
+	paper.clear_surfaces()
+	paper.surface_begin(Mesh.PRIMITIVE_TRIANGLE_STRIP)
+	var across := global_transform.basis.x
+	for i: int in TP_JOINTS:
+		var run := _tp_pts[mini(i + 1, TP_JOINTS - 1)] - _tp_pts[maxi(i - 1, 0)]
+		if run.length_squared() < 0.000001: run = Vector3.DOWN
+		var side := across.rotated(run.normalized(), sin(_time * 5.0 - i * 0.7) * 0.5 * i / TP_JOINTS)
+		side = side.slide(run.normalized())
+		side = side.normalized() if side.length_squared() > 0.0001 else Vector3.RIGHT
+		paper.surface_set_normal(run.normalized().cross(side))
+		paper.surface_add_vertex(_tp_pts[i] - _tp_pts[0] - side * 0.05)
+		paper.surface_set_normal(run.normalized().cross(side))
+		paper.surface_add_vertex(_tp_pts[i] - _tp_pts[0] + side * 0.05)
+	paper.surface_end()
 
 func _update_ballistic_drop_ring() -> void:
 	if _drop_ring == null:

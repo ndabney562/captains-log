@@ -169,8 +169,8 @@ func _ready() -> void:
 	title_cam.fov = 46.0
 	title_cam.far = 1000.0
 	add_child(title_cam)
-	title_cam.global_position = Vector3(-1.2, 0.9, -31.2)
-	title_cam.look_at(Vector3(2.4, 2.6, -40.0))
+	_aim_title_cam()
+	get_window().size_changed.connect(_aim_title_cam)
 	current_req = items[0]
 	apply_settings()
 	show_title.call_deferred()
@@ -216,6 +216,14 @@ func _alert_buzz() -> void:
 	haptics.pulse_alert()
 
 # ---- the title and the pages between chapters -----------------------------------------------------------------
+
+## Held upright, the outhouse stands above the title instead of beside it.
+func _aim_title_cam() -> void:
+	var size := get_window().size
+	var wide := size.x > size.y
+	title_cam.fov = 46.0 if wide else 58.0
+	title_cam.global_position = Vector3(-1.2, 0.9, -31.2)
+	title_cam.look_at(Vector3(2.4, 2.6, -40.0) if wide else Vector3(0.75, 0.1, -40.0))
 
 func show_title() -> void:
 	_clear_yard()

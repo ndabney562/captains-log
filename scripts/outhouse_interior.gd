@@ -33,7 +33,9 @@ static func moon_mesh() -> ArrayMesh:
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var m := moon()
 	st.set_normal(Vector3.BACK)
-	for i in Geometry2D.triangulate_polygon(m): st.add_vertex(Vector3(m[i].x, m[i].y - 2.06, 0.0))
+	var order := Geometry2D.triangulate_polygon(m)
+	order.reverse()  # so it faces the yard
+	for i in order: st.add_vertex(Vector3(m[i].x, m[i].y - 2.06, 0.0))
 	return st.commit()
 
 ## The door's boards as flat shapes. Each is cut at the moon's middle, so no piece has a hole in it.
@@ -170,11 +172,19 @@ func build(wood: StandardMaterial3D, tin: StandardMaterial3D) -> void:
 	lamp = OmniLight3D.new()
 	lamp.name = "LanternLight"
 	lamp.light_color = Color(1.0, 0.70, 0.38)
-	lamp.light_energy = 0.55
-	lamp.omni_range = 3.2
+	lamp.light_energy = 0.75
+	lamp.omni_range = 4.0
 	lamp.omni_attenuation = 1.3
-	lamp.position = Vector3(-HALF + 0.24, 1.36, 0.5)
+	lamp.position = Vector3(-HALF + 0.42, 1.42, 0.42)
 	add_child(lamp)
+	# the evening that comes in through the moon
+	var sky := OmniLight3D.new()
+	sky.name = "MoonLight"
+	sky.light_color = Color(0.80, 0.76, 1.0)
+	sky.light_energy = 0.4
+	sky.omni_range = 3.0
+	sky.position = Vector3(0.25, 1.95, 0.45)
+	add_child(sky)
 
 # ---- board by board ---------------------------------------------------------------------------------------------
 
@@ -206,9 +216,11 @@ static func _board(st: SurfaceTool, at: Vector3, size: Vector3, along: int, stri
 	var steps := maxi(1, ceili(size[along] / 0.36))
 	for face in 6:
 		var axis := face >> 1
-		if axis == along: continue  # nobody sees the sawn ends
 		var normal := Vector3.ZERO
 		normal[axis] = 1.0 if face & 1 else -1.0
+		if axis == along:
+			_sawn_end(st, at, size, axis, normal, strip, tint, turn)
+			continue
 		var across := 3 - axis - along
 		for s in steps:
 			var quad: Array[Vector3] = []
@@ -229,6 +241,21 @@ static func _board(st: SurfaceTool, at: Vector3, size: Vector3, along: int, stri
 				st.set_uv(uvs[i])
 				st.set_color(_shade(quad[i]) * tint)
 				st.add_vertex(quad[i])
+
+static func _sawn_end(st: SurfaceTool, at: Vector3, size: Vector3, axis: int, normal: Vector3, strip: int, tint: float, turn: Basis) -> void:
+	var a := (axis + 1) % 3
+	var b := (axis + 2) % 3
+	var quad: Array[Vector3] = []
+	for c: Vector2 in [Vector2(-0.5, -0.5), Vector2(0.5, -0.5), Vector2(0.5, 0.5), Vector2(-0.5, 0.5)]:
+		var p := normal * size * 0.5
+		p[a] = c.x * size[a]
+		p[b] = c.y * size[b]
+		quad.append(at + turn * p)
+	for i: int in ([0, 2, 1, 0, 3, 2] if normal[axis] > 0.0 else [0, 1, 2, 0, 2, 3]):
+		st.set_normal(turn * normal)
+		st.set_uv(Vector2(strip * 0.37 + 0.004 * (i & 1), (strip % STRIPS + 0.3 + 0.1 * (i >> 1)) / STRIPS))
+		st.set_color(_shade(quad[i]) * tint * 0.75)
+		st.add_vertex(quad[i])
 
 ## A door board that may be cut by the moon: a flat shape given some thickness.
 static func _cut_board(st: SurfaceTool, shape: PackedVector2Array) -> void:

@@ -160,6 +160,13 @@ func _initialize() -> void:
 
 	hud.rush_chosen.emit()
 	await ticks(3)
+	md.drone.hook_item(md.items[0])
+	await ticks(20)
+	var trail := md.drone.get_node("PaperTrail") as MeshInstance3D
+	check(trail.visible and trail.mesh.get_aabb().size.length() < 1.4, "a short tail of paper hangs off the roll")
+	md.drone.release_cargo()
+	await ticks(2)
+	check(not trail.visible, "and goes with it when dropped")
 	check(md.phase == "flying" and md.is_rush_mode and not md.drone.parked, "the 90-second rush starts in the air")
 	md.throne.lose_dignity(0.0)
 	md.rush_time_left = 0.01

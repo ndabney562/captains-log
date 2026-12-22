@@ -51,5 +51,7 @@ func _initialize() -> void:
 	check(open, "you can see out through it")
 	var glow := yard.find_child("MoonGlow", true, false) as MeshInstance3D
 	check(glow != null and not glow.mesh is QuadMesh, "from outside a moon glows on the door, not a square")
+	var tri := glow.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX] as PackedVector3Array
+	check((tri[1] - tri[0]).cross(tri[2] - tri[0]).z < 0.0, "and it faces the yard, so from inside you see out")
 	print("outhouse_inside: ", "PASS" if _failed == 0 else "FAIL (%d)" % _failed)
 	quit(0 if _failed == 0 else 1)

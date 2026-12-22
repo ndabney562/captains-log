@@ -44,7 +44,6 @@ func _initialize() -> void:
 	var yard: Node = load("res://scenes/homestead_main.tscn").instantiate()
 	root.add_child(yard)
 	await process_frame
-	await process_frame
 	var warm := yard.find_child("ShaderWarmup", true, false)
 	check(warm != null, "the yard starts a warm-up")
 	if warm == null:
