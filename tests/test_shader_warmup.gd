@@ -49,6 +49,12 @@ func _initialize() -> void:
 		print("%d passed, %d failed" % [_passed, _failed])
 		quit(1)
 		return
+	# The yard is built step by step: a script error in the woods would leave out all that comes after them.
+	var firs := 0
+	for m: MultiMeshInstance3D in yard.find_children("*", "MultiMeshInstance3D", true, false):
+		if m.multimesh.mesh in range(4).map(func(i): return ConiferBuilder.mesh(i)): firs += m.multimesh.instance_count
+	check(firs >= 90, "the woods stand in the running yard (%d firs)" % firs)
+	check(yard.find_child("Hills", true, false) != null and yard.find_child("BarnabyDog", true, false) != null, "and the hills and the barbecue after them are built")
 	var effects := get_nodes_in_group("first_seen_in_flight")
 	check(effects.size() >= 8, "drop ring, bead, paper, beacon, dust, rain, fireflies and motes are listed (%d)" % effects.size())
 	var before := {}

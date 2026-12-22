@@ -711,7 +711,10 @@ func _build_forest() -> void:
 	for i in spots.size():
 		var p := spots[i].origin
 		var sector := int(fposmod(atan2(p.z - YARD_CENTER_Z, p.x), TAU) / TAU * SECTORS) % SECTORS
-		groups.get_or_add(Vector2i(sector, i % ConiferBuilder.VARIANTS), []).append(spots[i])
+		var key := Vector2i(sector, i % ConiferBuilder.VARIANTS)
+		if not groups.has(key):
+			groups[key] = []
+		groups[key].append(spots[i])
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 5150
 	for key: Vector2i in groups:

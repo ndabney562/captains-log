@@ -87,7 +87,7 @@ func _init() -> void:
 		im.resize(1, 1, Image.INTERPOLATE_TRILINEAR)
 		var raw := im.get_pixel(0, 0).srgb_to_linear()
 		var sun := DirectionalLight3D.new()
-		load("res://scripts/weather_look.gd").apply(null, sun, 0)
+		load("res://scripts/weather_look.gd").apply(Environment.new(), sun, 0)
 		var lum := raw.r * 0.3 + raw.g * 0.6 + raw.b * 0.1
 		var seen: Color = raw.lerp(constants.GRASS_GREEN * lum, constants.GRASS_GREEN_MIX) * sun.light_color.srgb_to_linear()
 		# Judged by eye on screenshots: 0.56 was the old yellow, 0.70 still leaned yellow in full sun, and 0.94 was neon.
