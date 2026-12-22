@@ -3,6 +3,12 @@
 All notable changes to **Outhouse Airlift** are documented here.
 
 ## [Unreleased]
+### Fixed
+- Flights no longer freeze the first time an effect or lamp appears: the yard is prepared behind a short "Getting the yard ready" screen.
+- The grass no longer breaks up into black specks, near or far.
+- The drone no longer has tall needles sticking out of it.
+- Grill smoke, chimney smoke and rotor dust are soft puffs instead of see-through balls.
+
 ### Changed
 - **Big Dave is a realistic man who walks:** he strolls around the barbecue with a recorded walk and stops to look after the grill. He used to be a toy figure that slid through the yard and the laundry.
 - Two conifer groups near the barbecue moved outward, and shrubs no longer grow on his path. Shrubs placed after a skipped one land in new spots.

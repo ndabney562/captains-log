@@ -1,0 +1,84 @@
+extends SceneTree
+## A flight froze for about a second whenever something was drawn, or lit by a new kind of lamp, for the first
+## time: the browser built its shader on the spot. Everything has to be drawn once behind the menu instead.
+
+var _passed := 0
+var _failed := 0
+
+func check(ok: bool, label: String) -> void:
+	print("  %s %s" % ["ok  " if ok else "FAIL", label])
+	if ok: _passed += 1
+	else: _failed += 1
+
+func click_play(yard: Node) -> void:
+	var at: Vector2 = yard.find_child("FPVHud", true, false)._start_btn.get_global_rect().get_center()
+	var move := InputEventMouseMotion.new()
+	move.position = at
+	move.global_position = at
+	root.push_input(move, true)
+	for down in [true, false]:
+		var click := InputEventMouseButton.new()
+		click.button_index = MOUSE_BUTTON_LEFT
+		click.position = at
+		click.global_position = at
+		click.pressed = down
+		root.push_input(click, true)
+
+func _initialize() -> void:
+	create_timer(30.0, true).timeout.connect(quit.bind(1))  # a script error must not leave this running
+	var yard: Node = load("res://scenes/homestead_main.tscn").instantiate()
+	root.add_child(yard)
+	await process_frame
+	await process_frame
+	var warm := yard.find_child("ShaderWarmup", true, false)
+	check(warm != null, "the yard starts a warm-up")
+	if warm == null:
+		print("%d passed, %d failed" % [_passed, _failed])
+		quit(1)
+		return
+	var effects := get_nodes_in_group("first_seen_in_flight")
+	check(effects.size() >= 8, "drop ring, bead, paper, beacon, dust, rain, fireflies and motes are listed (%d)" % effects.size())
+	var before := {}
+	for n in effects: before[n] = warm.was_visible(n)
+
+	var lamps_before: Dictionary = warm.lamps_before
+	var cam: Camera3D = warm.camera
+	var seen := 0
+	var missed := PackedStringArray()
+	for g: GeometryInstance3D in yard.find_children("*", "GeometryInstance3D", true, false):
+		if not g.is_visible_in_tree() or g.get_aabb().size == Vector3.ZERO:
+			continue
+		if cam.is_position_in_frustum(g.global_transform * g.get_aabb().get_center()): seen += 1
+		else: missed.append(g.name)
+	check(seen > 50 and missed.is_empty(), "its camera sees the whole yard (%d seen, missed: %s)" % [seen, ", ".join(missed)])
+
+	var yard_lamps := yard.find_children("*", "Light3D", true, false).filter(func(l): return not l is DirectionalLight3D and l != warm.omni and l != warm.spot)
+	var lit_before := yard_lamps.map(func(l): return lamps_before.get(l))
+	var stray := {}
+	click_play(yard)
+	check(paused, "PLAY waits for the warm-up")
+	var shown := {}
+	var lamps := {}
+	for i in 120:
+		if not is_instance_valid(warm) or warm.is_queued_for_deletion(): break
+		for n in effects:
+			if n.is_visible_in_tree() and (not n is GPUParticles3D or n.emitting): shown[n] = true
+		lamps["%s%s%s" % [warm.omni.visible, warm.spot.visible, warm.spot.visible and warm.spot.shadow_enabled]] = true
+		for l in yard_lamps:
+			if l.is_visible_in_tree(): stray[l.name] = true
+		await process_frame
+	check(yard_lamps.size() >= 4 and stray.is_empty(), "the yard's own lamps are off meanwhile, or no lamp-free mix is drawn (still on: %s)" % ", ".join(stray.keys()))
+	check(shown.size() == effects.size(), "every listed effect was drawn (%d of %d)" % [shown.size(), effects.size()])
+	check(lamps.size() == 6, "with every mix of lamps (%d of 6)" % lamps.size())
+	check(not is_instance_valid(warm), "it removes itself when done")
+	await process_frame
+	var left_on := PackedStringArray()
+	for n in effects:
+		if n.visible != before[n]: left_on.append(n.name)
+	check(yard_lamps.map(func(l): return l.visible) == lit_before, "the yard's lamps are back as they were")
+	check(left_on.is_empty(), "hidden effects are hidden again: %s" % ", ".join(left_on))
+	check(yard.find_children("DeliveryBurst*", "", true, false).is_empty(), "no delivery sparks are left behind")
+	click_play(yard)
+	check(not paused, "PLAY works after it")
+	print("%d passed, %d failed" % [_passed, _failed])
+	quit(1 if _failed > 0 else 0)

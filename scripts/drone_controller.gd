@@ -221,7 +221,7 @@ func _build_studio_drone_rig() -> void:
 	rig.add_child(ant_stem)
 
 	var ant_cap := MeshInstance3D.new()
-	var acm := SphereMesh.new(); acm.radius = 0.018
+	var acm := SphereMesh.new(); acm.radius = 0.018; acm.height = 0.036
 	ant_cap.mesh = acm; ant_cap.material_override = strap_mat
 	ant_cap.position = Vector3(0.0, 0.12, 0.152)
 	rig.add_child(ant_cap)
@@ -272,7 +272,7 @@ func _build_studio_drone_rig() -> void:
 		rig.add_child(disc)
 
 		var led := MeshInstance3D.new()
-		var ledm := SphereMesh.new(); ledm.radius = 0.011
+		var ledm := SphereMesh.new(); ledm.radius = 0.011; ledm.height = 0.022
 		led.mesh = ledm
 		if d.y < 0.0:
 			led.material_override = front_led_mat
@@ -305,13 +305,8 @@ func _build_prop_wash_particles() -> void:
 	pm.gravity = Vector3(0.0, -1.8, 0.0)
 	_prop_wash.process_material = pm
 
-	var puff := SphereMesh.new(); puff.radius = 0.08; puff.radial_segments = 6; puff.rings = 4
-	var pmat := StandardMaterial3D.new()
-	pmat.albedo_color = Color(0.56, 0.47, 0.36, 0.30)
-	pmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	pmat.roughness = 1.0
-	puff.material = pmat
-	_prop_wash.draw_pass_1 = puff
+	SoftPuff.apply(_prop_wash, 0.3, Color(0.56, 0.47, 0.36, 0.40))
+	_prop_wash.add_to_group(ShaderWarmup.GROUP)
 	add_child(_prop_wash)
 
 func _build_ballistic_drop_ring() -> void:
@@ -331,6 +326,7 @@ func _build_ballistic_drop_ring() -> void:
 	_drop_ring_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	_drop_ring_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	_drop_ring.material_override = _drop_ring_mat
+	_drop_ring.add_to_group(ShaderWarmup.GROUP)
 	add_child(_drop_ring)
 
 	var bead_mesh := SphereMesh.new()
@@ -344,6 +340,7 @@ func _build_ballistic_drop_ring() -> void:
 		bead.material_override = _drop_ring_mat
 		add_child(bead)
 		_arc_beads.append(bead)
+	_arc_beads[0].add_to_group(ShaderWarmup.GROUP)
 
 func _build_tp_ribbon() -> void:
 	var rm := BoxMesh.new()
@@ -360,6 +357,7 @@ func _build_tp_ribbon() -> void:
 		add_child(seg)
 		_tp_ribbon.append(seg)
 		_tp_pts.append(Vector3.ZERO)
+	_tp_ribbon[1].add_to_group(ShaderWarmup.GROUP)
 
 func _apply_angular_locks() -> void:
 	axis_lock_angular_x = not is_acro
