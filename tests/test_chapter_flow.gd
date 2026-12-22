@@ -85,6 +85,8 @@ func _initialize() -> void:
 
 	var can: PayloadItem = md.items.filter(func(it: PayloadItem) -> bool: return it.item_id == "chili")[0]
 	check(not can.visible and can.collision_layer == 0, "the chili can is not on the table before its chapter, to see or to hit")
+	await ticks(200)
+	check(can.global_position.is_equal_approx(can.home_transform.origin), "and it has not fallen while it was put away")
 	# A lost item comes back to the table, more than once.
 	for how in ["mud", "lost"]:
 		md.drone.hook_item(md.current_req)
@@ -126,6 +128,23 @@ func _initialize() -> void:
 	var seen := false
 	for l: Label in hud._page.find_children("*", "Label", true, false): seen = seen or l.text == said
 	check(seen, "the excuse you texted comes back on it")
+
+	# Turning the phone while Push is held throws the old button away.
+	hud.log_closed.emit()
+	await ticks(1)
+	md.throne.waiting_for_supply = false
+	md.throne.set_pushing(true)
+	hud._rebuild()
+	check(not md.throne.is_pushing, "turning the phone lets go of Push")
+	# A chapter you already finished does not hand out a second upgrade.
+	md.open_chapter(0)
+	hud.log_closed.emit()
+	await ticks(1)
+	md.throne.session_completed.emit()
+	await ticks(1)
+	hud.next_chosen.emit()
+	await ticks(1)
+	check(hud.page_name == "log" and md.chapter_i == 1, "playing a finished chapter again goes on without a free upgrade (%s)" % hud.page_name)
 
 	hud.log_closed.emit()
 	await ticks(1)

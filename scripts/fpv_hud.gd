@@ -80,6 +80,7 @@ func _refit() -> void:
 
 ## Sizes follow the window, so a turned phone gets its screens laid out again.
 func _rebuild() -> void:
+	push_changed.emit(false) # the old button goes away without saying it was let go
 	var again := _page_again
 	_build()
 	if again.is_valid(): again.call()

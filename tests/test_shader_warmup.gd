@@ -57,6 +57,7 @@ func _initialize() -> void:
 	check(firs >= 90, "the woods stand in the running yard (%d firs)" % firs)
 	check(yard.find_child("Hills", true, false) != null and yard.find_child("BarnabyDog", true, false) != null, "and the hills and the barbecue after them are built")
 	var effects := get_nodes_in_group("first_seen_in_flight")
+	check(effects.any(func(n: Node) -> bool: return n is ChiliCan), "the chili can, first seen in chapter 4, is listed")
 	check(effects.size() >= 6, "drop ring, paper, dust, rain, fireflies and motes are listed (%d)" % effects.size())
 	var before := {}
 	for n in effects: before[n] = warm.was_visible(n)

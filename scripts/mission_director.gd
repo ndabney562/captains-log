@@ -268,9 +268,12 @@ func open_chapter(i: int) -> void:
 	is_story_mode = true
 	hud.show_log_page(chapter_i, upgrades.last_excuse_line if chapter_i > 0 and chapter_i == upgrades.chapters_done else "")
 
+## One free upgrade for each chapter, the first time it is finished.
+var _first_time := false
+
 func _on_next() -> void:
 	if chapter_i >= StoryChapters.count() - 1: show_title()
-	elif upgrades.all_unlocked(): open_chapter(chapter_i + 1)
+	elif upgrades.all_unlocked() or not _first_time: open_chapter(chapter_i + 1)
 	else: hud.show_upgrades(upgrades.unlocked)
 
 # ---- a chapter ------------------------------------------------------------------------------------------------
@@ -349,7 +352,8 @@ func _on_caught(reason: String) -> void:
 func _on_chapter_won() -> void:
 	phase = "over"
 	var grade := StoryChapters.grade(throne.composure_pct, throne.times_seen)
-	upgrades.last_excuse_line = _excuse_later
+	_first_time = chapter_i >= upgrades.chapters_done
+	if _first_time: upgrades.last_excuse_line = _excuse_later
 	upgrades.finish_chapter(chapter_i, grade)
 	audio.play_flush_fanfare()
 	haptics.pulse_delivery(true)

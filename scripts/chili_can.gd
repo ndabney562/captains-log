@@ -12,6 +12,7 @@ func _init() -> void:
 	item_mass_kg = 0.45
 	is_water_sensitive = false
 	add_to_group("payload_items")
+	add_to_group(ShaderWarmup.GROUP)
 
 func _ready() -> void:
 	var steel := StandardMaterial3D.new()
