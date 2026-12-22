@@ -66,6 +66,8 @@ var _mouse_captured: bool = false
 var _pendulum_offset: Vector3 = Vector3(0.0, -0.65, 0.0)
 var _pendulum_vel: Vector3 = Vector3.ZERO
 var _chase_yaw: float = 0.0
+const CHASE_OFFSET := Vector3(0.0, 0.95, 2.55)
+var _chase_offset := CHASE_OFFSET
 var _shake_amp: float = 0.0
 var _time: float = 0.0
 
@@ -502,8 +504,6 @@ func _physics_process(delta: float) -> void:
 		yaw_rad += yaw_in * yaw_rate_rad * delta
 		gimbal_pivot.rotation = Vector3(_gimbal_pitch, yaw_rad, 0.0)
 		visual_rig.rotation = Vector3(0.0, yaw_rad, 0.0)
-		_chase_yaw = lerp_angle(_chase_yaw, yaw_rad, delta * 7.0)
-		chase_pivot.rotation = Vector3(0.0, _chase_yaw, 0.0)
 		throttle_norm = 0.08
 	elif not is_acro:
 		_step_stabilized(delta, fwd_in, str_in, yaw_in, thr_in, boosting, load_kg)
@@ -536,6 +536,8 @@ func _physics_process(delta: float) -> void:
 		lm.albedo_color = led_col
 		lm.emission = led_col
 		lm.emission_energy_multiplier = led_energy
+
+	_place_chase_cam(delta)
 
 	# Subtle FOV speed punch (gentle so it never feels disorienting)
 	var spd: float = linear_velocity.length()
@@ -590,10 +592,8 @@ func _step_stabilized(delta: float, fwd_in: float, str_in: float, yaw_in: float,
 	roll_rad = lerpf(roll_rad, -str_in * tilt_rad, clampf(delta * 7.5, 0.0, 1.0))
 
 	# Smooth Chase Camera + Horizon-Stabilized FPV Gimbal (no dizzying camera lurch)
-	_chase_yaw = lerp_angle(_chase_yaw, yaw_rad, clampf(delta * 7.5, 0.0, 1.0))
 	gimbal_pivot.rotation = Vector3(_gimbal_pitch + pitch_rad * 0.22, yaw_rad, roll_rad * 0.18)
 	visual_rig.rotation = Vector3(pitch_rad, yaw_rad, roll_rad)
-	chase_pivot.rotation = Vector3(clampf(_gimbal_pitch * 0.45, -0.45, 0.18), _chase_yaw, roll_rad * 0.16)
 	drop_cam.rotation = Vector3(-PI * 0.5, yaw_rad, 0.0)
 
 	throttle_norm = clampf(0.40 + thr_in * 0.28 + Vector2(fwd_in, str_in).length() * 0.22 + load_kg * 0.08 + (0.20 if boosting else 0.0), 0.1, 1.0)
@@ -611,6 +611,27 @@ func _step_acro(delta: float, fwd_in: float, str_in: float, yaw_in: float, thr_i
 	roll_rad = rotation.z
 	gimbal_pivot.rotation = Vector3(_gimbal_pitch, 0.0, 0.0)
 	visual_rig.rotation = Vector3.ZERO
+
+## The chase camera swings round behind the drone. If something solid is in between it
+## looks from higher up, and if that is blocked too (under the porch roof) it moves in.
+func _place_chase_cam(delta: float) -> void:
+	_chase_yaw = lerp_angle(_chase_yaw, yaw_rad, clampf(delta * 7.5, 0.0, 1.0))
+	var behind := Basis(Vector3.UP, _chase_yaw)
+	var want := Vector3.ZERO
+	var space := get_world_3d().direct_space_state
+	for offset: Vector3 in [CHASE_OFFSET, Vector3(0.0, 1.9, 2.1), Vector3(0.0, 2.6, 1.2)]:
+		var eye := PhysicsRayQueryParameters3D.create(global_position + Vector3.UP * 0.2, global_position + behind * offset, 1, [get_rid()])
+		var hit := space.intersect_ray(eye)
+		if hit.is_empty():
+			want = offset
+			break
+		if want == Vector3.ZERO:
+			want = offset * clampf((hit.position as Vector3).distance_to(eye.from) / eye.from.distance_to(eye.to) * 0.85, 0.3, 1.0)
+	_chase_offset = _chase_offset.lerp(want, clampf(delta * 6.0, 0.0, 1.0))
+	var down := atan2(_chase_offset.y, _chase_offset.z) - atan2(CHASE_OFFSET.y, CHASE_OFFSET.z)
+	chase_pivot.global_transform = Transform3D(
+		behind * Basis.from_euler(Vector3(clampf(_gimbal_pitch * 0.45, -0.45, 0.18) - down, 0.0, 0.0 if is_acro else roll_rad * 0.16)),
+		global_position + behind * _chase_offset)
 
 func _step_carried_payload(delta: float) -> void:
 	var rest := Vector3(0.0, -winch_length, 0.0)
@@ -753,6 +774,7 @@ func reset_to_pad() -> void:
 	angular_velocity = Vector3.ZERO
 	yaw_rad = 0.0
 	_chase_yaw = 0.0
+	_chase_offset = CHASE_OFFSET
 	pitch_rad = 0.0
 	roll_rad = 0.0
 	_gimbal_pitch = -0.14

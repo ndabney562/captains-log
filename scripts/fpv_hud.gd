@@ -132,6 +132,8 @@ func _build_shared() -> void:
 
 	_pause_btn = UiLook.row("II", 17, true)
 	_pause_btn.name = "PauseButton"
+	_pause_btn.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.6))
+	_pause_btn.add_theme_constant_override("outline_size", 6)
 	_pause_btn.custom_minimum_size = Vector2(48, 48)
 	_pause_btn.tooltip_text = "Pause"
 	_pause_btn.focus_mode = Control.FOCUS_NONE

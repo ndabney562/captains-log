@@ -57,5 +57,25 @@ func _initialize() -> void:
 	hold(KEY_F, false)
 	await wait(15)
 	check(not md.throne.is_active and md.drone.global_position.distance_to(pad) < 1.0, "F launches from the pad too (%.1f m away)" % md.drone.global_position.distance_to(pad))
+	# The camera behind the drone keeps it in the picture.
+	for turn: float in [PI * 0.5, PI, -PI * 0.75]:
+		md.launch_drone_from_throne()
+		md.drone.global_position = Vector3(0.0, 9.0, -8.0)
+		md.drone.yaw_rad = turn
+		await wait(70)
+		var spot: Vector3 = md.drone.chase_cam.to_local(md.drone.global_position)
+		check(spot.z < -1.2 and absf(spot.x) < 0.8, "turning %d degrees keeps the drone in front of the camera %s" % [rad_to_deg(turn), spot])
+	md.launch_drone_from_throne()
+	md.drone.yaw_rad = 0.0
+	var table: Vector3 = md.current_req.home_transform.origin
+	for i in 70:
+		md.drone.global_position = Vector3(table.x, 0.4, table.z - 1.2)
+		await wait(1)
+	var ray := PhysicsRayQueryParameters3D.create(md.drone.chase_cam.global_position, md.drone.global_position + Vector3.UP * 0.2, 1, [md.drone.get_rid()])
+	var seen: bool = md.drone.get_world_3d().direct_space_state.intersect_ray(ray).is_empty()
+	check(seen, "the camera looks over the table, not at its back")
+	var hud_touch := MobileTouchHud.new()
+	check(hud_touch.wants_touch(true, false) and not hud_touch.wants_touch(false, false) and not hud_touch.wants_touch(true, true), "an iPad that says it is a Mac still gets the flight buttons")
+	hud_touch.free()
 	print("launch_tests: ", "PASS" if _failed == 0 else "FAIL (%d)" % _failed)
 	quit(0 if _failed == 0 else 1)

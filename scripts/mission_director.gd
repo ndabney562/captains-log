@@ -9,6 +9,7 @@ signal stunt_triggered(title: String, pts_text: String, accent: Color)
 signal rush_completed(summary: Dictionary)
 signal captain_log_completed(entry: Dictionary)
 
+const DROP_HINT := "You're over it. Press F to drop."
 const ITEM_NAMES := {"tp": "toilet paper", "plunger": "plunger", "phone": "phone charger", "spray": "bug spray", "coffee": "hot coffee", "chili": "store-bought chili"}
 
 const REQUEST_QUOTES := {
@@ -520,7 +521,7 @@ func _tip() -> String:
 	if _seen_now: return before + TIP_SEEN
 	var it := drone.carried_item
 	if it != null:
-		if drone.is_target_locked: return before + ("You're over it. Press Drop." if hud.touch else "You're over it. Press E to drop.")
+		if drone.is_target_locked: return before + ("You're over it. Press Drop." if hud.touch else DROP_HINT)
 		if it.is_spillable and it.integrity < 99.0: return "Coffee left: %d%%. Fly level." % int(it.integrity)
 		if it.is_water_sensitive and weather_idx == 1: return "Still dry: %d%%. Hurry." % int(it.integrity)
 	if throne.chapter["dave_watches"]: return before + TIP_WATCHED
@@ -583,11 +584,11 @@ func _on_payload_landed(item: PayloadItem, through_moon: bool, where: String) ->
 	elif deliveries == 5: _apply_weather(2)
 	_pick_next_request.call_deferred()
 
-func _on_item_ruined(_item: PayloadItem, reason: String) -> void:
+func _on_item_ruined(item: PayloadItem, reason: String) -> void:
 	if phase != "flying": return
 	streak = 1
 	_alert_buzz()
-	if drone.carried_item != null and drone.carried_item.is_on_table:
+	if drone.carried_item == item:
 		drone.lose_cargo()
 	toast_requested.emit(MUD_RUIN_QUOTES[randi() % MUD_RUIN_QUOTES.size()] if reason.contains("mud") else reason, true)
 

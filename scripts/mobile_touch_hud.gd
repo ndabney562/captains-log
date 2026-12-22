@@ -27,16 +27,21 @@ var _down_held: bool = false
 var _turbo_held: bool = false
 var _forced := false
 
+## The same question the HUD asks (fpv_hud.gd): an iPad's browser says it is a Mac.
+func _pick() -> void:
+	var screen := DisplayServer.is_touchscreen_available()
+	for f in ["mobile", "ios", "android", "web_ios", "web_android"]: screen = screen or OS.has_feature(f)
+	enabled_ui = wants_touch(screen, not Input.get_connected_joypads().is_empty())
+
+func wants_touch(touchscreen: bool, joypad: bool) -> bool: return touchscreen and not joypad
+
 func _ready() -> void:
 	layer = 12
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	var on_mobile: bool = OS.has_feature("mobile") or OS.has_feature("ios") or OS.has_feature("android") or OS.has_feature("web_ios") or OS.has_feature("web_android")
-	enabled_ui = on_mobile and Input.get_connected_joypads().is_empty()
+	_pick()
 	Input.joy_connection_changed.connect(func(_id: int, _connected: bool) -> void:
-		if OS.has_feature("mobile") or OS.has_feature("ios") or OS.has_feature("android") or OS.has_feature("web_ios") or OS.has_feature("web_android"):
-			enabled_ui = Input.get_connected_joypads().is_empty()
-			_sync_visibility()
-	)
+		_pick()
+		_sync_visibility())
 	_build_ui()
 	_sync_visibility()
 

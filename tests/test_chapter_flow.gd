@@ -66,6 +66,17 @@ func _initialize() -> void:
 	await ticks(60)
 	check(md.throne.composure_pct < before, "dignity runs down while you fly")
 
+	# Spilled or soaked in the air: the drone lets go, so another can be picked up.
+	md.drone.hook_item(md.current_req)
+	md.current_req.ruined.emit(md.current_req, "soaked")
+	md.current_req.respawn_to_table()
+	await ticks(1)
+	check(md.drone.carried_item == null, "a load ruined in the air lets go of the drone")
+	md.drone.is_target_locked = true
+	hud.touch = false
+	check(not md.drone.is_target_locked or InputMap.action_get_events("winch_action").any(func(e: InputEvent) -> bool: return e is InputEventKey and md.DROP_HINT.contains(" %s " % OS.get_keycode_string(e.physical_keycode if e.keycode == 0 else e.keycode))), "the drop hint names a key that drops")
+	md.drone.is_target_locked = false
+
 	# A lost item comes back to the table, more than once.
 	for how in ["mud", "lost"]:
 		md.drone.hook_item(md.current_req)
