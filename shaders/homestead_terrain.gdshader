@@ -79,13 +79,13 @@ void fragment() {
 	vec2 g_uv1 = wp * grass_uv_scale;
 	vec2 g_uv2 = wp * (grass_uv_scale * 0.37) + vec2(0.41, 0.73);
 	vec3 g_raw = mix(texture(grass_albedo, g_uv1).rgb, texture(grass_albedo, g_uv2).rgb, 0.38);
-	vec3 g_alb = mix(g_raw * vec3(1.22, 1.38, 1.04), vec3(0.26, 0.42, 0.18), 0.24) * mix(0.88, 1.18, n_macro);
+	vec3 g_alb = mix(g_raw * vec3(0.92, 1.04, 0.78), vec3(0.195, 0.315, 0.135), 0.24) * mix(0.88, 1.18, n_macro);
 	vec3 g_nrm = texture(grass_normal, g_uv1).rgb;
 	float g_rgh = texture(grass_rough, g_uv1).r;
 
 	// Warm golden-ochre homestead dirt path
 	vec2 d_uv = wp * dirt_uv_scale;
-	vec3 d_alb = texture(dirt_albedo, d_uv).rgb * vec3(1.28, 1.14, 0.96) * mix(0.92, 1.14, n_macro);
+	vec3 d_alb = texture(dirt_albedo, d_uv).rgb * vec3(0.96, 0.86, 0.72) * mix(0.92, 1.14, n_macro);
 	vec3 d_nrm = texture(dirt_normal, d_uv).rgb;
 	float d_rgh = texture(dirt_rough, d_uv).r;
 

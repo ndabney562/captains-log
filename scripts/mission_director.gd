@@ -614,22 +614,4 @@ func _apply_weather(idx: int) -> void:
 		drone.is_raining = (idx == 1)
 	if world_env == null or world_env.environment == null or sun == null:
 		return
-	var env := world_env.environment
-	if idx == 0:
-		sun.light_color = Color(1.0, 0.86, 0.64)
-		sun.light_energy = 2.15
-		env.tonemap_exposure = 1.14
-		env.fog_light_color = Color(0.94, 0.78, 0.58)
-		env.fog_density = 0.0055
-	elif idx == 1:
-		sun.light_color = Color(0.76, 0.84, 0.94)
-		sun.light_energy = 1.15
-		env.tonemap_exposure = 1.02
-		env.fog_light_color = Color(0.58, 0.66, 0.74)
-		env.fog_density = 0.012
-	else:
-		sun.light_color = Color(0.54, 0.68, 0.92)
-		sun.light_energy = 0.52
-		env.tonemap_exposure = 0.98
-		env.fog_light_color = Color(0.14, 0.20, 0.30)
-		env.fog_density = 0.010
+	WeatherLook.apply(world_env.environment, sun, idx)

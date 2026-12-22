@@ -107,7 +107,6 @@ func _upgrade_cinematic_lighting() -> void:
 		env.background_mode = Environment.BG_SKY
 
 		env.tonemap_mode = Environment.TONE_MAPPER_ACES
-		env.tonemap_exposure = 1.14
 		env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
 		env.ambient_light_sky_contribution = 0.85
 		env.ambient_light_energy = 0.78
@@ -125,22 +124,16 @@ func _upgrade_cinematic_lighting() -> void:
 		# Crisp depth fog that works identically on WebGL2, iOS & macOS
 		env.fog_enabled = true
 		env.fog_mode = Environment.FOG_MODE_EXPONENTIAL
-		env.fog_light_color = Color(0.94, 0.78, 0.58)
-		env.fog_light_energy = 1.15
-		env.fog_density = 0.0055
-		env.fog_aerial_perspective = 0.55
 		env.volumetric_fog_enabled = false
 
-		env.adjustment_enabled = true
-		env.adjustment_brightness = 1.04
-		env.adjustment_contrast = 1.08
-		env.adjustment_saturation = 1.22
+		# No brightness/contrast/saturation boost: it burned out the sky and turned the grass neon
+		env.adjustment_enabled = false
 
 	var sun := get_node_or_null("../SunLight") as DirectionalLight3D
 	if sun != null:
 		sun.rotation_degrees = Vector3(-24.0, 42.0, 0.0)
-		sun.light_color = Color(1.0, 0.86, 0.64)
-		sun.light_energy = 2.15
+		if we != null and we.environment != null:
+			WeatherLook.apply(we.environment, sun, 0)
 		sun.shadow_enabled = true
 		var light := is_light_renderer()
 		sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS if light else DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
