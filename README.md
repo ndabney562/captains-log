@@ -34,21 +34,22 @@
 | System | Details |
 |---|---|
 | **Flight Physics & Modes** | 6-DOF quadcopter flight with Stabilized & Acro modes, turbo boost, live wind gusts, live 5-segment homestead windsock, and battery perch-charging on the porch pad |
-| **Ballistic Payload & Stunts** | Auto-hook magnetic winch with pendulum cargo physics, 8-bead ballistic drop arc, target-lock radar ping, Crescent-Moon Vent 2× bullseyes, and **Hawk Escort (+250)** aerial stunt |
-| **Game Modes & Progression** | **Career Flight** with persistent porch upgrade bench (motors, battery, winch, stabilizer) + **90s Captain's Rush** blitz (`+8s` deliveries, `+14s` bullseyes, high-score tracking) |
-| **Studio FPV OSD & Audio** | Dark-glass Betaflight/DJI O3 HUD (artificial horizon, 360° compass, AGL tape, 3D waypoint diamond), dynamic occupant radio chatter with walkie-talkie squelch, and 3D spatial door-knocking |
+| **Ballistic Payload & Stunts** | Auto-hook magnetic winch with pendulum cargo physics, a thin ring where the drop will land, Crescent-Moon Vent 2× bullseyes, and **Hawk Escort (+250)** aerial stunt |
+| **Story & Rush** | Five chapters of one very long afternoon, each with its own errands, grade and drone upgrade, plus a 90-second rush (`+8s` a delivery, `+14s` through the moon) |
+| **Screens & Audio** | The yard fills the picture: one line of story, one goal and thin bars. Every sound is made in code, and door knocks come from where the door is |
 | **Dynamic PNW Atmosphere** | Golden Hour (drifting sun motes), Storm Gale, and Night Run (fireflies, drone spotlight, and NVG toggle) |
 
 ## Controls
 
 | Action | Desktop (Keyboard / Mouse) | Gamepad (Backbone / Xbox / DualSense) | Touch (iPhone / iPad) |
 |---|---|---|---|
-| **Throttle & Yaw** | `Space` Up · `C`/`Ctrl`/`Z`/`RClick` Down · Mouse/`Q`/`E` Yaw | Left Stick (Mode-2) · `L2` Descent | Left Thumbstick |
-| **Pitch & Roll** | `W` `A` `S` `D` | Right Stick | Right Thumbstick |
-| **Turbo Boost** | `Shift` | `R2` | `BOOST` button |
-| **Drop Payload** | `F` or Left Click | `A` / Cross | `DROP` button |
-| **Camera / Acro / Light** | `V` Cam · `M` Acro · `L` Spotlight · `N` NVG | `Y` Cam · `L1` Acro · `R1` Light | Top HUD pills |
-| **Weather / Upgrades / Reset** | `T` Weather · `U` Upgrades · `R` Reset · `Esc` Pause | `D-Pad` Gimbal · `B` Reset · `Start` Pause | Menu / HUD pills |
+| **Up, down, turn** | `Space` up · `C`/`Ctrl` down · Mouse/`Q`/`E` turn | Left stick · `L2` down | Up/down pill · drag to turn |
+| **Fly** | `W` `A` `S` `D` | Right stick | Left stick |
+| **Boost** | `Shift` | `R2` | Boost |
+| **Drop** | `F` or left click | `A` / Cross | Drop |
+| **Camera / light / night view** | `V` · `L` · `N` | `Y` · `R1` | Pause menu |
+| **In the outhouse** | hold `Space` push · `F` launch · `K` hold the door · `1` `2` answer a text | | Buttons |
+| **Home / pause** | `R` · `Esc` | `B` · `Start` | Pause menu · II |
 
 ## Build & Export
 

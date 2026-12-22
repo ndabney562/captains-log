@@ -611,7 +611,7 @@ func _pause_page() -> void:
 	v.add_child(_on(UiLook.row("Settings", 19), show_settings.bind(_pause_page)))
 	v.add_child(_on(UiLook.row("Leave", 19), func() -> void: _unpause(); title_chosen.emit()))
 	if not touch:
-		v.add_child(_centred(UiLook.wrapped("Fly: W A S D and the mouse.  Up: Space.  Down: Ctrl.  Faster: Shift.  Drop: E or click.  Camera: C.", 15, _measure(), false, Color(1, 1, 1, 0.7))))
+		v.add_child(_centred(UiLook.wrapped("Fly: W A S D and the mouse.  Up: Space.  Down: C.  Faster: Shift.  Drop: F or click.  Camera: V.", 15, _measure(), false, Color(1, 1, 1, 0.7))))
 	_focus(b)
 
 func _unpause() -> void:

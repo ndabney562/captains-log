@@ -9,7 +9,7 @@ class_name AudioManager
 ## Voices: door-kick thud, text-excuse chime, gnome bowling clatter, magnetic TP snap,
 ## Throne Room flush + delivery fanfare, and the 3D Big Dave grill sizzle loop.
 ## The drone rotor hum lives in DroneAudioSynth (throttle-reactive generator).
-## Also owns mute ([M], or the Sound slider in Settings), persisted to user://audio.cfg.
+## Also owns mute (the Sound slider in Settings), persisted to user://audio.cfg.
 
 const RATE: int = 22050
 const SAVE_PATH: String = "user://audio.cfg"
@@ -73,17 +73,10 @@ func start_grill_sizzle(world_pos: Vector3, parent: Node) -> void:
 	_sizzle.global_position = world_pos
 	_sizzle.play()
 
-func toggle_mute() -> void:
-	set_muted(not muted)
-
 func set_muted(on: bool) -> void:
 	muted = on
 	_apply_mute()
 	_save_pref()
-
-func _unhandled_input(event: InputEvent) -> void:
-	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_M:
-		toggle_mute()
 
 # ---------------------------------------------------------------- internals
 
