@@ -54,3 +54,21 @@ test('a failed download is not kept', async () => {
 test('other files are left alone', async () => {
 	const w = world(); await load().keepingFetch(w.fetch, w.caches, FILES)('score.json'); assert.deepEqual(w.asked, ['score.json']);
 });
+
+test('the title picture stays until the game says it is ready', async () => {
+	const w = {}; let shown = 0;
+	load().whenReady(w, () => shown++, 500);
+	await settle(); assert.equal(shown, 0);
+	w.captainsLogReady(); assert.equal(shown, 1);
+	w.captainsLogReady(); assert.equal(shown, 1);
+});
+test('a game that was ready first is not waited for', () => {
+	const w = { captainsLogIsReady: true }; let shown = 0;
+	load().whenReady(w, () => shown++, 500); assert.equal(shown, 1);
+});
+test('the title picture never stays for good', async () => {
+	const w = {}; let shown = 0;
+	load().whenReady(w, () => shown++, 5);
+	await settle(); assert.equal(shown, 1);
+	w.captainsLogReady(); assert.equal(shown, 1);
+});

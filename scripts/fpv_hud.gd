@@ -11,6 +11,7 @@ signal next_chosen()
 signal upgrade_chosen(i: int)
 signal title_chosen()
 signal launch_pressed()
+signal flight_resumed()
 signal home_pressed()
 signal camera_pressed()
 signal door_pressed()
@@ -286,15 +287,20 @@ func update_telemetry(s: Dictionary) -> void:
 	_set_bar("relief", s.get("relief", 0.0), _phase == "outhouse")
 	_set_bar("battery", s.get("battery", 100.0), _phase == "flying" and float(s.get("battery", 100.0)) <= 50.0)
 	if _phase == "flying":
-		_goal.text = UiLook.star_code(str(s.get("goal", "")))
+		var goal := UiLook.star_code(str(s.get("goal", "")))
+		if _goal.text != goal: _goal.text = goal
 		_tip.text = str(s.get("tip", ""))
 		_tip_box.visible = not _tip.text.is_empty()
-		_tip.add_theme_color_override("font_color", UiLook.ALERT if s.get("alert", false) else UiLook.WHITE)
+		_colour(_tip, UiLook.ALERT if s.get("alert", false) else UiLook.WHITE)
 		_rush_label.visible = rush
 		if rush: _rush_label.text = StoryChapters.clock(ceilf(float(s.get("rush_time", 0.0))))
 		_goal_pos = s.get("goal_pos", Vector3.ZERO)
 	else:
 		_update_outhouse(s)
+
+## Setting a colour lays the words out again even when it is the same one, so only do it for a change.
+func _colour(l: Label, c: Color) -> void:
+	if l.get_theme_color("font_color") != c: l.add_theme_color_override("font_color", c)
 
 func _set_bar(id: String, value: float, shown: bool) -> void:
 	_bars[id][0].visible = shown
@@ -315,7 +321,7 @@ func _update_outhouse(s: Dictionary) -> void:
 	var strain := float(s.get("strain", 0.0))
 	_strain.value = strain
 	_strain_mark.text = "Let go!" if strain > 80.0 else ("Steady. Right there." if strain >= 35.0 and s.get("pushing", false) else "Hold to push. Stay on the gold.")
-	_strain_mark.add_theme_color_override("font_color", UiLook.ALERT if strain > 80.0 else UiLook.WHITE)
+	_colour(_strain_mark, UiLook.ALERT if strain > 80.0 else UiLook.WHITE)
 	_why.text = str(s.get("why", ""))
 	if knock:
 		_knock_text.text = str(s.get("knock_quote", ""))
@@ -622,7 +628,7 @@ func _unpause() -> void:
 func resume() -> void:
 	_unpause()
 	if not _state.is_empty(): update_telemetry(_state)
-	if _phase == "flying" and not touch: Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	if _phase == "flying" and not touch: flight_resumed.emit()
 
 func show_settings(back_to: Callable) -> void:
 	_open("settings", show_settings.bind(back_to))

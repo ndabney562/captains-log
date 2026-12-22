@@ -103,6 +103,8 @@ var agl_height: float = 2.0
 var is_perched: bool = false
 var is_mobile_device: bool = false
 var parked: bool = false
+## The climb key was already down at launch (it also pushes, indoors): it counts again once let go.
+var _climb_held := false
 ## Where the current errand goes, and how close to it counts as over it.
 var drop_target: Vector3 = Vector3(0.0, 1.8, -38.4)
 var drop_radius: float = 2.65
@@ -361,6 +363,7 @@ func _set_mouse_capture(captured: bool) -> void:
 		_mouse_captured = false
 		return
 	_mouse_captured = captured
+	if captured: _mouse_grace = 0.35  # the first movement after a capture is a jump, not a turn
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if captured else Input.MOUSE_MODE_VISIBLE
 
 func apply_touch_look(dx: float, dy: float) -> void:
@@ -444,6 +447,7 @@ func _apply_camera_mode() -> void:
 ## A parked drone stands still and ignores every control, so nothing moves it while nobody is flying.
 func set_parked(on: bool) -> void:
 	parked = on
+	_climb_held = not on and Input.is_action_pressed("throttle_up")
 	freeze_mode = RigidBody3D.FREEZE_MODE_STATIC
 	freeze = on
 	linear_velocity = Vector3.ZERO
@@ -463,7 +467,8 @@ func _physics_process(delta: float) -> void:
 	var fwd_in: float = _curve_input(raw_fwd)
 	var str_in: float = _curve_input(raw_str)
 	var yaw_in: float = _curve_input(Input.get_axis("yaw_right", "yaw_left"))
-	var thr_in: float = Input.get_axis("throttle_down", "throttle_up")
+	_climb_held = _climb_held and Input.is_action_pressed("throttle_up")
+	var thr_in: float = -Input.get_action_strength("throttle_down") if _climb_held else Input.get_axis("throttle_down", "throttle_up")
 	if not is_mobile_device and (Input.is_key_pressed(KEY_CTRL) or Input.is_key_pressed(KEY_Z) or Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT)):
 		thr_in = -1.0
 
