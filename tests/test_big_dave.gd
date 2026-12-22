@@ -122,6 +122,23 @@ func _yard() -> void:
 			if mat != null and mat.albedo_texture != null:
 				textured += 1
 	check(textured == 3, "his clothes, face and hair have their textures (%d of 3)" % textured)
+	# The jumper and the hands share one sheet: sleeves end at row 835, the hands start below row 856.
+	var sheet := (load("res://assets/models/bbq_big_dave_shirt_colour.png") as Texture2D).get_image()
+	if sheet.is_compressed():
+		sheet.decompress()
+	var stained := 0
+	var bare := 0
+	for x in 1024:
+		for y in range(860, 1024):
+			var px := sheet.get_pixel(x, y)
+			if (x < 230 or x > 794) and px.r > 0.3 and px.g < px.r * 0.3:
+				stained += 1
+		for y in range(800, 834):
+			var px := sheet.get_pixel(x, y)
+			if ((x > 78 and x < 212) or (x > 811 and x < 945)) and px.g > px.r * 0.4:
+				bare += 1
+	check(stained == 0, "no jumper red on his hands (%d pixels)" % stained)
+	check(bare == 0, "his cuffs are red all the way round (%d bare pixels)" % bare)
 	var way: PackedVector2Array = []
 	for i in 90:
 		way.append(dave._path.sample_baked(dave._length * i / 90.0, true))

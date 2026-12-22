@@ -225,47 +225,17 @@ def material(name, colour=None, tex=None, normal=None, rough=0.8, clip_alpha=Fal
 
 T = os.path.join(SRC, "tex", "m003_%s.png")
 _, bodypx = image(T % "body_color", 1024)
-# Paint only the jumper red: fill the texture triangles of faces moved by the spine or arms, not hands or neck.
+# Paint only the jumper red. It fills its own areas of the sheet (body, two sleeves), apart from the
+# hands, so whole areas are painted, with the spare edge around them so no beige shows at the seams.
 mask = np.zeros((1024, 1024), bool)
-skin = np.zeros((1024, 1024), bool)  # hands share the texture, so they must never turn red
-uvs = body.data.uv_layers.active.data
-for poly in body.data.polygons:
-    if "body" not in matname[poly.material_index]:
-        continue
-    w = {}
-    for i in poly.vertices:
-        for n, x in vweights[i].items():
-            w[n] = w.get(n, 0) + x / len(poly.vertices)
-    zc = sum(verts[i].z for i in poly.vertices) / len(poly.vertices)
-    hand = share(w, ("Hand", "Finger")) > 0.6  # the cuffs move with the hands, but end at the wrist
-    if hand and abs(sum(verts[i].x for i in poly.vertices) / len(poly.vertices)) > 0.597:
-        paint = skin
-    else:
-        paint = mask
-    if not hand and share(w, ("Spine", "Arm", "arm", "Clavicle")) < 0.4 and zc < 0.93:
-        continue
-    if share(w, ("Thigh", "Calf", "Foot", "Toe")) > 0.5:
-        continue
-    q = np.array([uvs[li].uv[:] for li in poly.loop_indices]) % 1.0 * 1024
-    lo, hi = np.floor(q.min(0)).astype(int) - 1, np.ceil(q.max(0)).astype(int) + 1
-    xs, ys = np.meshgrid(np.arange(max(lo[0], 0), min(hi[0], 1024)), np.arange(max(lo[1], 0), min(hi[1], 1024)))
-    for k in range(1, len(q) - 1):
-        a, b, c3 = q[0], q[k], q[k + 1]
-        d = (b[1] - c3[1]) * (a[0] - c3[0]) + (c3[0] - b[0]) * (a[1] - c3[1])
-        if abs(d) < 1e-9:
-            continue
-        u = ((b[1] - c3[1]) * (xs + .5 - c3[0]) + (c3[0] - b[0]) * (ys + .5 - c3[1])) / d
-        v = ((c3[1] - a[1]) * (xs + .5 - c3[0]) + (a[0] - c3[0]) * (ys + .5 - c3[1])) / d
-        hit = (u > -.06) & (v > -.06) & (u + v < 1.06)
-        paint[ys[hit], xs[hit]] = True
-for _ in range(5):  # and neither may the texture right beside them
-    skin[1:] |= skin[:-1]
-    skin[:-1] |= skin[1:]
-    skin[:, 1:] |= skin[:, :-1]
-    skin[:, :-1] |= skin[:, 1:]
+row, col = np.mgrid[0:1024, 0:1024]
+row = 1023 - row  # Blender keeps pictures bottom row first
+mask |= (row > 58) & (row < 860) & (col > 328) & (col < 696)
+for side in (col, 1023 - col):  # the right sleeve mirrors the left one
+    mask |= (row > 440) & (row < 856) & (side < np.where(row < 530, 318, 316 - (row - 530) * 0.27))
 rgb = bodypx[..., :3]
 lum = rgb.mean(-1)
-cloth_px = mask & ~skin & (lum > 0.30) & (rgb[..., 0] - rgb[..., 2] < 0.27)  # skin is more saturated than the beige wool
+cloth_px = mask & (lum > 0.30)  # the dark collar and trousers stay as they are
 red = np.stack([lum * 0.86, lum * 0.13, lum * 0.10], -1)
 rgb[cloth_px] = red[cloth_px]
 _, headpx = image(T % "head_color", 1024)
