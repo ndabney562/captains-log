@@ -87,6 +87,12 @@ func _ready() -> void:
 	_build_living_sky_and_atmosphere()
 
 	call_deferred("_upgrade_outhouse_glb_materials", wood_mat, tin_mat)
+	_warm_up_shaders.call_deferred()
+
+func _warm_up_shaders() -> void:
+	var warm := ShaderWarmup.new()
+	warm.extra = [spawn_delivery_burst(false, true)]
+	add_child(warm)
 
 func _upgrade_cinematic_lighting() -> void:
 	var we := get_node_or_null("../WorldEnvironment") as WorldEnvironment
@@ -406,13 +412,7 @@ func _build_porch_cabin_and_shed(wood_mat: StandardMaterial3D, tin_mat: Standard
 	spm.scale_min = 0.6
 	spm.scale_max = 2.2
 	smoke.process_material = spm
-	var puff := SphereMesh.new(); puff.radius = 0.24; puff.height = 0.48
-	var smat := StandardMaterial3D.new()
-	smat.albedo_color = Color(0.82, 0.84, 0.86, 0.22)
-	smat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	smat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	puff.material = smat
-	smoke.draw_pass_1 = puff
+	SoftPuff.apply(smoke, 0.9, Color(0.82, 0.84, 0.86, 0.34))
 	root.add_child(smoke)
 
 	# Warm interior lantern glow behind outhouse crescent vent (diegetic 2x bullseye cue)
@@ -887,6 +887,7 @@ func _build_rain_particles() -> void:
 	dmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	drop.material = dmat
 	_rain_particles.draw_pass_1 = drop
+	_rain_particles.add_to_group(ShaderWarmup.GROUP)
 	add_child(_rain_particles)
 
 func get_hawk_position() -> Vector3:
@@ -959,6 +960,7 @@ func _build_inlaw_bbq_party(wood_mat: StandardMaterial3D) -> void:
 				leg.position = Vector3(gx + lx, gy + 0.48, gz + lz)
 				bbq.add_child(leg)
 	var bbq_smoke := GPUParticles3D.new()
+	bbq_smoke.name = "BBQSmoke"
 	bbq_smoke.amount = 36; bbq_smoke.lifetime = 2.8
 	bbq_smoke.position = Vector3(gx, gy + 1.38, gz)
 	var spm := ParticleProcessMaterial.new()
@@ -966,11 +968,7 @@ func _build_inlaw_bbq_party(wood_mat: StandardMaterial3D) -> void:
 	spm.initial_velocity_min = 0.8; spm.initial_velocity_max = 1.6
 	spm.gravity = Vector3(0.1, 0.3, 0.0); spm.scale_min = 0.5; spm.scale_max = 1.9
 	bbq_smoke.process_material = spm
-	var puff := SphereMesh.new(); puff.radius = 0.20; puff.height = 0.40
-	var pmat := StandardMaterial3D.new()
-	pmat.albedo_color = Color(0.88, 0.86, 0.84, 0.28); pmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	pmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	puff.material = pmat; bbq_smoke.draw_pass_1 = puff
+	SoftPuff.apply(bbq_smoke, 0.75, Color(0.88, 0.86, 0.84, 0.38))
 	bbq.add_child(bbq_smoke)
 
 	# 2. Checkered Catering Picnic Table & Cooler
@@ -1139,6 +1137,7 @@ func _build_living_sky_and_atmosphere() -> void:
 	fmat.emission_energy_multiplier = 4.2
 	fmesh.material = fmat
 	_fireflies.draw_pass_1 = fmesh
+	_fireflies.add_to_group(ShaderWarmup.GROUP)
 	add_child(_fireflies)
 
 	# Golden-Hour subtle sunlit pollen motes
@@ -1166,6 +1165,7 @@ func _build_living_sky_and_atmosphere() -> void:
 	mmat.emission_energy_multiplier = 1.6
 	mmesh.material = mmat
 	_sun_motes.draw_pass_1 = mmesh
+	_sun_motes.add_to_group(ShaderWarmup.GROUP)
 	add_child(_sun_motes)
 
 func _process(delta: float) -> void:
@@ -1229,9 +1229,11 @@ func _process(delta: float) -> void:
 			_tether_mesh.surface_add_vertex(_drone.carried_item.global_position + Vector3(0.0, 0.08, 0.0))
 			_tether_mesh.surface_end()
 
-func spawn_delivery_burst(is_skill_shot: bool) -> void:
+## For the warm-up the sparks keep going until ShaderWarmup frees them, however slow the browser is.
+func spawn_delivery_burst(is_skill_shot: bool, for_warm_up := false) -> GPUParticles3D:
 	var burst := GPUParticles3D.new()
-	burst.one_shot = true
+	burst.name = "DeliveryBurst"
+	burst.one_shot = not for_warm_up
 	burst.explosiveness = 0.92
 	burst.amount = 64 if is_skill_shot else 32
 	burst.lifetime = 1.15
@@ -1257,4 +1259,5 @@ func spawn_delivery_burst(is_skill_shot: bool) -> void:
 
 	add_child(burst)
 	burst.emitting = true
-	get_tree().create_timer(1.6).timeout.connect(burst.queue_free)
+	if not for_warm_up: get_tree().create_timer(1.6).timeout.connect(burst.queue_free)
+	return burst

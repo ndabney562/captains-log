@@ -109,7 +109,7 @@ void fragment() {
 
 	ALBEDO = alb;
 	NORMAL_MAP = nrm;
-	NORMAL_MAP_DEPTH = mix(1.05, 0.30, mud_mask);
+	NORMAL_MAP_DEPTH = mix(0.45, 0.30, mud_mask);  // stronger bumps speckle under this low sun
 	ROUGHNESS = clamp(rgh, 0.08, 0.96);
 	SPECULAR = spec;
 	METALLIC = mud_mask * 0.14;

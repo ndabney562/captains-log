@@ -202,6 +202,7 @@ func _build_objective_beacon() -> void:
 	_beacon_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	_beacon_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	_beacon.material_override = _beacon_mat
+	_beacon.add_to_group(ShaderWarmup.GROUP)
 	get_parent().call_deferred("add_child", _beacon)
 
 func start_story_session(meal_idx: int) -> void:
