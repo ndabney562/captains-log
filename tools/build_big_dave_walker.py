@@ -463,5 +463,5 @@ for name, seq in (("walk", walk), ("idle", idle)):
 arm["stride"] = stride
 # Keep the PNGs: Godot 4.8 cannot read the colour JPEGs that Blender 5.3 writes.
 bpy.ops.export_scene.gltf(filepath=OUT, export_format="GLB", export_yup=True, export_tangents=False, export_animation_mode="ACTIONS",
-                          export_image_format="AUTO", export_optimize_animation_size=True)
+                          export_image_format="AUTO", export_optimize_animation_size=True, export_extras=True)
 print("wrote", OUT, os.path.getsize(OUT))

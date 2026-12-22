@@ -103,8 +103,6 @@ func _run() -> void:
 	check(paused > 2.0, "he stops to look after the grill")
 	check(clearance.grill > 0.75 and clearance.table > 0.35 and clearance.post > 0.5 and clearance.laundry > 1.0, "he goes around things, not through them")
 	dave.free()
-	var builder := FileAccess.get_file_as_string("res://scripts/homestead_world_builder.gd")
-	check(builder.contains("big_dave.gd") or builder.contains("BigDave.new"), "the yard uses the walking Big Dave")
 
 ## Meshes in the real yard, at body height, may not cross his path. He may brush through grass and ferns.
 func _yard() -> void:
@@ -115,13 +113,26 @@ func _yard() -> void:
 	check(dave != null, "Big Dave is in the yard")
 	if dave == null:
 		return
+	var extras: Dictionary = {}
+	for node in dave.find_children("*", "", true, false):
+		if node.has_meta("extras") and node.get_meta("extras").has("stride"):
+			extras = node.get_meta("extras")
+	check(absf(extras.get("stride", 0.0) - BigDave.STRIDE_M) < 0.002, "STRIDE_M is the stride of the clip in the model (%s)" % extras.get("stride", "missing"))
+	var yard: Node = dave
+	while yard != null and not yard is HomesteadWorldBuilder:
+		yard = yard.get_parent()
+	check(yard != null and Vector2(yard._grill_pos.x, yard._grill_pos.z).distance_to(BigDave.GRILL) < 0.3, "the grill he looks after is where the yard put it")
 	var textured := 0
+	var cut_out := false
 	for part: MeshInstance3D in dave.find_children("*", "MeshInstance3D", true, false):
 		for i in part.mesh.get_surface_count():
 			var mat := part.mesh.surface_get_material(i) as BaseMaterial3D
 			if mat != null and mat.albedo_texture != null:
 				textured += 1
+				if mat.resource_name == "dave_hair":
+					cut_out = mat.transparency == BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
 	check(textured == 3, "his clothes, face and hair have their textures (%d of 3)" % textured)
+	check(cut_out, "the gaps between his strands of hair are see-through")
 	# The jumper and the hands share one sheet: sleeves end at row 835, the hands start below row 856.
 	var sheet := (load("res://assets/models/bbq_big_dave_shirt_colour.png") as Texture2D).get_image()
 	if sheet.is_compressed():
