@@ -280,8 +280,9 @@ func _spawn_ground_plant(res_path: String, parent: Node3D, pos: Vector3, rot_y: 
 		g.visibility_range_end = max_dist
 		g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
 
-## Conifers carry real needles close up and wide cards past CONIFER_NEAR_M.
-func _spawn_conifer(near_path: String, parent: Node3D, pos: Vector3, rot_y: float, scl: float, casts_shadow: bool) -> void:
+## Places a conifer as two models that swap by distance: <model>_1k.gltf (real needles) is drawn
+## up to CONIFER_NEAR_M, and <model>_far_1k.gltf (wide cards) from there on.
+func spawn_conifer(near_path: String, parent: Node3D, pos: Vector3, rot_y: float, scl: float, casts_shadow: bool) -> void:
 	var far := _spawn_gltf(near_path.replace("_1k.gltf", "_far_1k.gltf"), parent, pos, rot_y, scl)
 	var near := _spawn_gltf(near_path, parent, pos, rot_y, scl)
 	if far == null or near == null:
@@ -693,7 +694,7 @@ func _build_photogrammetry_forest() -> void:
 		var gy: float = get_terrain_height(c2.x, c2.y)
 		var model_path: String = pine_path if (idx % 2 == 0) else fir_path
 		var scl: float = rng.randf_range(3.2, 5.8)
-		_spawn_conifer(model_path, forest, Vector3(c2.x, gy - 0.12, c2.y), rng.randf() * TAU, scl, true)
+		spawn_conifer(model_path, forest, Vector3(c2.x, gy - 0.12, c2.y), rng.randf() * TAU, scl, true)
 
 	# Tall outer ridge conifer wall framing the horizon
 	for j in 24:
@@ -704,7 +705,7 @@ func _build_photogrammetry_forest() -> void:
 			continue
 		var ogy: float = get_terrain_height(ox, oz)
 		var m2: String = fir_path if (j % 2 == 0) else pine_path
-		_spawn_conifer(m2, forest, Vector3(ox, ogy - 0.18, oz), rng.randf() * TAU, rng.randf_range(5.4, 8.6), not is_light_renderer())
+		spawn_conifer(m2, forest, Vector3(ox, ogy - 0.18, oz), rng.randf() * TAU, rng.randf_range(5.4, 8.6), not is_light_renderer())
 
 func _build_windmill_and_crates(wood_mat: StandardMaterial3D, tin_mat: StandardMaterial3D) -> void:
 	var wm := Node3D.new()

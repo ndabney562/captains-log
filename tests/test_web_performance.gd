@@ -58,12 +58,12 @@ func _init() -> void:
 	check(lantern_surfaces == 2, "lantern keeps its brass and its glass")
 	lantern.free()
 
-	# _spawn_conifer and CONIFER_NEAR_M have been in homestead_world_builder.gd (a Node3D) since PR #2:
+	# spawn_conifer and CONIFER_NEAR_M have been in homestead_world_builder.gd (a Node3D) since PR #2:
 	# it loads <model>_1k.gltf up close and <model>_far_1k.gltf past CONIFER_NEAR_M.
 	var builder := HomesteadWorldBuilder.new()
 	for model: String in ["fir_sapling", "pine_sapling_small"]:
 		var spot := Node3D.new()
-		builder._spawn_conifer(ENV % [model, model], spot, Vector3.ZERO, 0.0, 1.0, false)
+		builder.spawn_conifer(ENV % [model, model], spot, Vector3.ZERO, 0.0, 1.0, false)
 		var near_tris := 0
 		var far_tris := 0
 		for g: MeshInstance3D in spot.find_children("*", "MeshInstance3D", true, false):
