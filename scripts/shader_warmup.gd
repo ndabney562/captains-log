@@ -48,7 +48,7 @@ func _ready() -> void:
 		_view.add_child(lamp)
 	omni.omni_range = 400.0
 	spot.spot_range = 400.0
-	spot.spot_angle = 60.0
+	spot.spot_angle = 80.0  # from 60 m up this lights 340 m around, past the corners of the picture
 	for n in get_tree().get_nodes_in_group(GROUP):
 		_shown[n] = [n.visible, n.emitting if n is GPUParticles3D else false]
 	for lamp in get_parent().get_parent().find_children("*", "Light3D", true, false):

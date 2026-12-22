@@ -91,7 +91,7 @@ func _ready() -> void:
 
 func _warm_up_shaders() -> void:
 	var warm := ShaderWarmup.new()
-	warm.extra = [spawn_delivery_burst(false)]
+	warm.extra = [spawn_delivery_burst(false, true)]
 	add_child(warm)
 
 func _upgrade_cinematic_lighting() -> void:
@@ -1229,10 +1229,11 @@ func _process(delta: float) -> void:
 			_tether_mesh.surface_add_vertex(_drone.carried_item.global_position + Vector3(0.0, 0.08, 0.0))
 			_tether_mesh.surface_end()
 
-func spawn_delivery_burst(is_skill_shot: bool) -> GPUParticles3D:
+## For the warm-up the sparks keep going until ShaderWarmup frees them, however slow the browser is.
+func spawn_delivery_burst(is_skill_shot: bool, for_warm_up := false) -> GPUParticles3D:
 	var burst := GPUParticles3D.new()
 	burst.name = "DeliveryBurst"
-	burst.one_shot = true
+	burst.one_shot = not for_warm_up
 	burst.explosiveness = 0.92
 	burst.amount = 64 if is_skill_shot else 32
 	burst.lifetime = 1.15
@@ -1258,5 +1259,5 @@ func spawn_delivery_burst(is_skill_shot: bool) -> GPUParticles3D:
 
 	add_child(burst)
 	burst.emitting = true
-	get_tree().create_timer(1.6).timeout.connect(burst.queue_free)
+	if not for_warm_up: get_tree().create_timer(1.6).timeout.connect(burst.queue_free)
 	return burst

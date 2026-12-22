@@ -45,12 +45,18 @@ func _initialize() -> void:
 	var cam: Camera3D = warm.camera
 	var seen := 0
 	var missed := PackedStringArray()
+	var unlit := PackedStringArray()
 	for g: GeometryInstance3D in yard.find_children("*", "GeometryInstance3D", true, false):
 		if not g.is_visible_in_tree() or g.get_aabb().size == Vector3.ZERO:
 			continue
 		if cam.is_position_in_frustum(g.global_transform * g.get_aabb().get_center()): seen += 1
 		else: missed.append(g.name)
+		var ray: Vector3 = g.global_transform * g.get_aabb().get_center() - warm.spot.global_position
+		if ray.length() > warm.spot.spot_range or rad_to_deg(ray.angle_to(-warm.spot.global_basis.z)) > warm.spot.spot_angle:
+			unlit.append(g.name)
 	check(seen > 50 and missed.is_empty(), "its camera sees the whole yard (%d seen, missed: %s)" % [seen, ", ".join(missed)])
+
+	check(unlit.is_empty(), "its spot lamp reaches the whole yard (unlit: %s)" % ", ".join(unlit))
 
 	var yard_lamps := yard.find_children("*", "Light3D", true, false).filter(func(l): return not l is DirectionalLight3D and l != warm.omni and l != warm.spot)
 	var lit_before := yard_lamps.map(func(l): return lamps_before.get(l))
@@ -59,17 +65,23 @@ func _initialize() -> void:
 	check(paused, "PLAY waits for the warm-up")
 	var shown := {}
 	var lamps := {}
+	var burst: Node = warm.extra[0]
+	var burst_mixes := {}
 	for i in 120:
 		if not is_instance_valid(warm) or warm.is_queued_for_deletion(): break
 		for n in effects:
 			if n.is_visible_in_tree() and (not n is GPUParticles3D or n.emitting): shown[n] = true
-		lamps["%s%s%s" % [warm.omni.visible, warm.spot.visible, warm.spot.visible and warm.spot.shadow_enabled]] = true
+		var mix := "%s%s%s" % [warm.omni.visible, warm.spot.visible, warm.spot.visible and warm.spot.shadow_enabled]
+		lamps[mix] = true
+		if is_instance_valid(burst) and not burst.is_queued_for_deletion() and burst.emitting and not burst.one_shot: burst_mixes[mix] = true
+		if i == 1: OS.delay_msec(1700)  # a slow browser stalls here, longer than a delivery's sparks last
 		for l in yard_lamps:
 			if l.is_visible_in_tree(): stray[l.name] = true
 		await process_frame
 	check(yard_lamps.size() >= 4 and stray.is_empty(), "the yard's own lamps are off meanwhile, or no lamp-free mix is drawn (still on: %s)" % ", ".join(stray.keys()))
 	check(shown.size() == effects.size(), "every listed effect was drawn (%d of %d)" % [shown.size(), effects.size()])
 	check(lamps.size() == 6, "with every mix of lamps (%d of 6)" % lamps.size())
+	check(burst_mixes.size() == 6, "delivery sparks outlast a slow browser (%d of 6 mixes)" % burst_mixes.size())
 	check(not is_instance_valid(warm), "it removes itself when done")
 	await process_frame
 	var left_on := PackedStringArray()
