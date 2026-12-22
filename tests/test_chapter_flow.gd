@@ -77,6 +77,8 @@ func _initialize() -> void:
 	check(not md.drone.is_target_locked or InputMap.action_get_events("winch_action").any(func(e: InputEvent) -> bool: return e is InputEventKey and md.DROP_HINT.contains(" %s " % OS.get_keycode_string(e.physical_keycode if e.keycode == 0 else e.keycode))), "the drop hint names a key that drops")
 	md.drone.is_target_locked = false
 
+	var can: PayloadItem = md.items.filter(func(it: PayloadItem) -> bool: return it.item_id == "chili")[0]
+	check(not can.visible and can.collision_layer == 0, "the chili can is not on the table before its chapter, to see or to hit")
 	# A lost item comes back to the table, more than once.
 	for how in ["mud", "lost"]:
 		md.drone.hook_item(md.current_req)
@@ -143,6 +145,7 @@ func _initialize() -> void:
 	await ticks(1)
 	await reach_errand(0)
 	check(md.current_req.item_id == "chili" and md.current_req.visible and md.goal_place() == StoryChapters.CHILI_TABLE, "the chili goes to the picnic table")
+	check(md.current_req.collision_layer == 2, "and in its chapter the can is solid")
 	await deliver()
 	check(md.phase == "outhouse" and md.throne._errand_i == 1, "dropping it there counts")
 	md.begin_chapter(3)

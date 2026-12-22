@@ -25,6 +25,7 @@ func _ready() -> void:
 	contact_monitor = true
 	max_contacts_reported = 4
 	body_entered.connect(_on_body_entered)
+	visibility_changed.connect(_match_collision)
 
 func attach_to_drone() -> void:
 	is_carried = true
@@ -49,8 +50,13 @@ func respawn_to_table() -> void:
 	linear_velocity = Vector3.ZERO
 	angular_velocity = Vector3.ZERO
 	global_transform = home_transform
-	collision_layer = 2
-	collision_mask = 1
+	_match_collision()
+
+## An item that is put away is not there to bump into either.
+func _match_collision() -> void:
+	if is_carried: return
+	collision_layer = 2 if visible else 0
+	collision_mask = 1 if visible else 0
 
 func tick_carried(delta: float, bank_deg: float, is_raining: bool) -> void:
 	if not is_carried:

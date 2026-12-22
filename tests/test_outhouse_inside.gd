@@ -38,6 +38,15 @@ func _initialize() -> void:
 		throne._rattle_door()
 		moved = moved or not door.position.is_equal_approx(still)
 	check(moved, "a knock rattles the door")
+	# Holding Push when the knock comes: the button hides, so its release never arrives.
+	throne.door_knock_active = false
+	throne.is_active = true
+	throne.waiting_for_supply = false
+	throne.text_alert_active = false
+	throne.set_pushing(true)
+	throne._knock_cd = 0.0
+	throne._step_knock(0.1)
+	check(throne.door_knock_active and not throne.is_pushing, "a knock ends the push you were holding")
 	throne.door_knock_active = false
 	throne._rattle_door()
 	check(door.position.is_equal_approx(still), "and it hangs still after")

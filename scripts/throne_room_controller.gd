@@ -221,6 +221,7 @@ func _step_knock(delta: float) -> void:
 		if _knock_cd <= 0.0 and not text_alert_active:
 			var lines: Array = StoryChapters.KNOCKS["mom" if chapter["id"] == "knocking" else "dave"]
 			door_knock_active = true
+			is_pushing = false # the Push button hides, and a hidden button never says it was let go
 			door_knock_timer = KNOCK_SECONDS
 			door_knock_quote = lines[randi() % lines.size()]
 			inlaw_alert.emit(door_knock_quote)
