@@ -58,18 +58,18 @@ func tick_carried(delta: float, bank_deg: float, is_raining: bool) -> void:
 	if is_spillable and bank_deg > 28.0:
 		integrity = maxf(0.0, integrity - (bank_deg - 26.0) * delta * 1.4)
 		if integrity <= 0.0:
-			ruined.emit(self, "Spilled hot coffee during a steep bank!")
+			ruined.emit(self, "The coffee is on the lawn. There is another one on the table.")
 			respawn_to_table()
 			return
 	if is_raining and is_water_sensitive:
 		integrity = maxf(0.0, integrity - delta * 2.8)
 		if integrity <= 0.0:
-			ruined.emit(self, "%s got soaked in the rain!" % display_name)
+			ruined.emit(self, "%s: soaked through. There is a dry one on the table." % display_name)
 			respawn_to_table()
 
 func ruin_in_mud() -> void:
 	integrity = 0.0
-	ruined.emit(self, "SPLASH! %s landed in the mud puddle!" % display_name)
+	ruined.emit(self, "%s: in the mud." % display_name)
 	respawn_to_table()
 
 func _on_body_entered(_body: Node) -> void:
@@ -79,5 +79,5 @@ func _on_body_entered(_body: Node) -> void:
 	if is_fragile and impact > 4.2:
 		integrity = maxf(0.0, integrity - impact * 12.0)
 		if integrity < 35.0:
-			ruined.emit(self, "%s shattered on hard impact!" % display_name)
+			ruined.emit(self, "%s: in pieces. There is another one on the table." % display_name)
 			respawn_to_table()

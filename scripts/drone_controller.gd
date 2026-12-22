@@ -88,7 +88,6 @@ var _rear_leds: Array[StandardMaterial3D] = []
 var _prop_wash: GPUParticles3D
 var _drop_ring: MeshInstance3D
 var _drop_ring_mat: StandardMaterial3D
-var _arc_beads: Array[MeshInstance3D] = []
 var _tp_ribbon: Array[MeshInstance3D] = []
 var _tp_pts: Array[Vector3] = []
 var _was_on_target: bool = false
@@ -100,6 +99,10 @@ var agl_height: float = 2.0
 var is_perched: bool = false
 var is_mobile_device: bool = false
 var parked: bool = false
+## Where the current errand goes, and how close to it counts as over it.
+var drop_target: Vector3 = Vector3(0.0, 1.8, -38.4)
+var drop_radius: float = 2.65
+var drain_scale: float = 1.0
 var touch_move: Vector2 = Vector2.ZERO
 var touch_throttle: float = 0.0
 var touch_boost: bool = false
@@ -316,32 +319,16 @@ func _build_ballistic_drop_ring() -> void:
 	_drop_ring.top_level = true
 	_drop_ring.visible = false
 	var tm := TorusMesh.new()
-	tm.inner_radius = 0.38
-	tm.outer_radius = 0.48
+	tm.inner_radius = 0.40
+	tm.outer_radius = 0.43
 	_drop_ring.mesh = tm
 	_drop_ring_mat = StandardMaterial3D.new()
-	_drop_ring_mat.albedo_color = Color(0.32, 1.0, 0.68, 0.85)
-	_drop_ring_mat.emission_enabled = true
-	_drop_ring_mat.emission = Color(0.32, 1.0, 0.68)
-	_drop_ring_mat.emission_energy_multiplier = 2.6
+	_drop_ring_mat.albedo_color = Color(1.0, 1.0, 1.0, 0.55)
 	_drop_ring_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	_drop_ring_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	_drop_ring.material_override = _drop_ring_mat
 	_drop_ring.add_to_group(ShaderWarmup.GROUP)
 	add_child(_drop_ring)
-
-	var bead_mesh := SphereMesh.new()
-	bead_mesh.radius = 0.055
-	bead_mesh.height = 0.11
-	for _b: int in 8:
-		var bead := MeshInstance3D.new()
-		bead.top_level = true
-		bead.visible = false
-		bead.mesh = bead_mesh
-		bead.material_override = _drop_ring_mat
-		add_child(bead)
-		_arc_beads.append(bead)
-	_arc_beads[0].add_to_group(ShaderWarmup.GROUP)
 
 func _build_tp_ribbon() -> void:
 	var rm := BoxMesh.new()
@@ -402,8 +389,9 @@ func _unhandled_input(event: InputEvent) -> void:
 			return
 
 	if event is InputEventMouseMotion and _mouse_grace <= 0.0 and _mouse_captured:
-		yaw_rad -= event.relative.x * mouse_sensitivity
-		_gimbal_pitch = clampf(_gimbal_pitch - event.relative.y * mouse_sensitivity * 0.62, -1.15, 0.25)
+		var moved: Vector2 = event.screen_relative * UiLook.look_scale(get_window())
+		yaw_rad -= moved.x * mouse_sensitivity
+		_gimbal_pitch = clampf(_gimbal_pitch - moved.y * mouse_sensitivity * 0.62, -1.15, 0.25)
 
 	if event is InputEventJoypadButton and event.pressed:
 		var jb: InputEventJoypadButton = event as InputEventJoypadButton
@@ -563,7 +551,7 @@ func _physics_process(delta: float) -> void:
 		battery_pct = minf(100.0, battery_pct + delta * (50.0 if is_perched else 28.0))
 	else:
 		var drain_mult: float = 0.65 if upgrade_lipo_6s else 1.0
-		var drain: float = (battery_drain_base + throttle_norm * 0.24 + load_kg * 0.12 + (0.24 if boosting else 0.0)) * drain_mult * delta
+		var drain: float = (battery_drain_base + throttle_norm * 0.24 + load_kg * 0.12 + (0.24 if boosting else 0.0)) * drain_mult * drain_scale * delta
 		battery_pct = maxf(0.0, battery_pct - drain)
 		if battery_pct <= 0.0:
 			battery_depleted.emit()
@@ -673,19 +661,15 @@ func _update_ballistic_drop_ring() -> void:
 		_drop_ring.visible = false
 		_was_on_target = false
 		is_target_locked = false
-		for bead: MeshInstance3D in _arc_beads:
-			bead.visible = false
 		return
 
 	var p: Vector3 = carried_item.global_position
 	var v: Vector3 = linear_velocity
 	var land_pos: Vector3 = p
-	var land_t: float = 0.08
 	for step: int in 24:
 		var t: float = float(step + 1) * 0.08
 		var test_p: Vector3 = p + v * t + Vector3(0.0, -4.905 * t * t, 0.0)
 		var gy: float = HomesteadWorldBuilder.get_terrain_height(test_p.x, test_p.z)
-		land_t = t
 		if test_p.y <= gy + 0.05:
 			land_pos = Vector3(test_p.x, gy + 0.06, test_p.z)
 			break
@@ -693,28 +677,17 @@ func _update_ballistic_drop_ring() -> void:
 
 	_drop_ring.visible = true
 	_drop_ring.global_position = land_pos
-	var dist_oh: float = Vector2(land_pos.x, land_pos.z + 38.4).length()
-	var on_target: bool = dist_oh < 2.65
+	var on_target: bool = Vector2(land_pos.x - drop_target.x, land_pos.z - drop_target.z).length() < drop_radius
 	is_target_locked = on_target
 	if on_target and not _was_on_target and _lock_ping_cd <= 0.0:
 		_lock_ping_cd = 1.25
 		drop_target_locked.emit()
 	_was_on_target = on_target
 
-	var col: Color = Color(1.0, 0.84, 0.22, 0.95) if on_target else Color(0.32, 0.95, 0.72, 0.65)
+	var col: Color = Color(UiLook.GOLD, 0.95) if on_target else Color(1.0, 1.0, 1.0, 0.55)
 	_drop_ring_mat.albedo_color = col
-	_drop_ring_mat.emission = col
 	var s: float = (1.18 + sin(_time * 12.0) * 0.1) if on_target else 1.0
 	_drop_ring.scale = Vector3(s, s, s)
-
-	for bi: int in _arc_beads.size():
-		var frac: float = float(bi + 1) / float(_arc_beads.size() + 1)
-		var bt: float = land_t * frac
-		var bp: Vector3 = p + v * bt + Vector3(0.0, -4.905 * bt * bt, 0.0)
-		_arc_beads[bi].visible = true
-		_arc_beads[bi].global_position = bp
-		var bs: float = lerpf(0.7, 1.15, frac)
-		_arc_beads[bi].scale = Vector3(bs, bs, bs)
 
 func hook_item(item: PayloadItem) -> void:
 	if carried_item != null:
@@ -734,14 +707,26 @@ func release_cargo() -> PayloadItem:
 	var release_vel: Vector3 = linear_velocity
 	# Smart Target-Lock Drop Assist: gentle nudge toward the drop zone when locked
 	if is_target_locked:
-		var target_pt := Vector3(0.0, 1.8, -38.4)
-		var to_t: Vector3 = target_pt - released.global_position
+		var to_t: Vector3 = drop_target - released.global_position
 		var horiz_nudge := Vector3(to_t.x, 0.0, to_t.z) * 0.42
 		release_vel = release_vel.lerp(Vector3(horiz_nudge.x, release_vel.y, horiz_nudge.z), 0.35)
 	is_target_locked = false
 	released.release_with_velocity(release_vel)
 	cargo_changed.emit(null)
 	return released
+
+## The cargo is already gone (spilled or soaked): let go of nothing.
+func lose_cargo() -> void:
+	carried_item = null
+	is_target_locked = false
+	cargo_changed.emit(null)
+
+func hide_optics() -> void:
+	optics_rect.visible = nvg_on
+
+func spin_props(delta: float, speed: float) -> void:
+	for i in props.size():
+		props[i].rotate_y(delta * speed * (1.0 if i % 2 == 0 else -1.0))
 
 func reset_to_pad() -> void:
 	if carried_item != null:

@@ -60,8 +60,33 @@ var mouse_sens_mult: float = 1.0
 var base_fov: float = 88.0
 var master_vol: float = 0.85
 
+## Chapters finished in a row from the first; the next one is open.
+var chapters_done: int = 0
+var grades: Dictionary = {}
+## What the last excuse you texted turned into, for the next log page.
+var last_excuse_line: String = ""
+var save_path: String = SAVE_PATH
+
 func _ready() -> void:
 	load_stats()
+
+func finish_chapter(i: int, grade: String) -> void:
+	chapters_done = maxi(chapters_done, i + 1)
+	if not grades.has(i) or grade < str(grades[i]):  # "A" sorts before "B"
+		grades[i] = grade
+	save_stats()
+
+## Picked between chapters, free of charge.
+func grant(index: int) -> bool:
+	if index < 0 or index >= CATALOG.size() or has_upgrade(CATALOG[index]["id"]):
+		return false
+	unlocked[CATALOG[index]["id"]] = true
+	save_stats()
+	upgrades_changed.emit(unlocked)
+	return true
+
+func all_unlocked() -> bool:
+	return not unlocked.values().has(false)
 
 func has_upgrade(id: String) -> bool:
 	return bool(unlocked.get(id, false))
@@ -110,13 +135,16 @@ func save_stats() -> void:
 	cfg.set_value("settings", "mouse_sens_mult", mouse_sens_mult)
 	cfg.set_value("settings", "base_fov", base_fov)
 	cfg.set_value("settings", "master_vol", master_vol)
+	cfg.set_value("story", "chapters_done", chapters_done)
+	cfg.set_value("story", "grades", grades)
+	cfg.set_value("story", "last_excuse_line", last_excuse_line)
 	for k in unlocked.keys():
 		cfg.set_value("upgrades", k, unlocked[k])
-	cfg.save(SAVE_PATH)
+	cfg.save(save_path)
 
 func load_stats() -> void:
 	var cfg := ConfigFile.new()
-	if cfg.load(SAVE_PATH) != OK:
+	if cfg.load(save_path) != OK:
 		return
 	best_score = int(cfg.get_value("stats", "best_score", 0))
 	best_streak = int(cfg.get_value("stats", "best_streak", 1))
@@ -127,5 +155,9 @@ func load_stats() -> void:
 	mouse_sens_mult = float(cfg.get_value("settings", "mouse_sens_mult", 1.0))
 	base_fov = float(cfg.get_value("settings", "base_fov", 88.0))
 	master_vol = float(cfg.get_value("settings", "master_vol", 0.85))
+	chapters_done = clampi(int(cfg.get_value("story", "chapters_done", 0)), 0, StoryChapters.count())
+	var saved_grades: Variant = cfg.get_value("story", "grades", {})
+	grades = saved_grades if saved_grades is Dictionary else {}
+	last_excuse_line = str(cfg.get_value("story", "last_excuse_line", ""))
 	for k in unlocked.keys():
 		unlocked[k] = bool(cfg.get_value("upgrades", k, false))

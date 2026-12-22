@@ -978,6 +978,9 @@ func get_hawk_position() -> Vector3:
 		return _hawk_root.global_position
 	return Vector3(0.0, 999.0, 0.0)
 
+func get_dave() -> BigDave:
+	return _dad_root
+
 func get_dad_position() -> Vector3:
 	if _dad_root != null:
 		return _dad_root.global_position

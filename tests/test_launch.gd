@@ -28,7 +28,7 @@ func _initialize() -> void:
 	paused = false
 	var md := yard.find_child("MissionDirector", true, false) as MissionDirector
 	var pad: Vector3 = md.drone.spawn_transform.origin
-	md.start_story_session(0)
+	md.begin_chapter(0)
 	await wait(30)
 	hold_space(true)
 	await wait(180)
@@ -47,7 +47,7 @@ func _initialize() -> void:
 	hold_space(false)
 	check(md.drone.global_position.y > before + 1.0, "and then it climbs when asked")
 	# The F key takes the same road as the button.
-	md.start_story_session(0)
+	md.begin_chapter(0)
 	await wait(10)
 	md.drone.global_position = pad + Vector3(0.0, 50.0, 0.0)
 	md.throne.waiting_for_supply = true

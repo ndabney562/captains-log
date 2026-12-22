@@ -37,7 +37,7 @@ func _init() -> void:
 	item.attach_to_drone()
 	for _i in range(40):
 		item.tick_carried(0.25, 45.0, false)
-	if ruined_reasons.size() >= 1 and ruined_reasons[0].find("Spilled hot coffee") != -1 and item.is_on_table and item.integrity == 100.0:
+	if ruined_reasons.size() >= 1 and ruined_reasons[0].find("coffee is on the lawn") != -1 and item.is_on_table and item.integrity == 100.0:
 		print("  ok   steep bank spills coffee and respawns to table")
 		passed += 1
 	else:
@@ -50,7 +50,7 @@ func _init() -> void:
 	item.attach_to_drone()
 	for _i in range(80):
 		item.tick_carried(0.5, 0.0, true)
-	if ruined_reasons.size() >= 1 and ruined_reasons[0].find("soaked in the rain") != -1 and item.is_on_table:
+	if ruined_reasons.size() >= 1 and ruined_reasons[0].find("soaked through") != -1 and item.is_on_table:
 		print("  ok   rain soaks water-sensitive payload and respawns")
 		passed += 1
 	else:
@@ -61,7 +61,7 @@ func _init() -> void:
 	ruined_reasons.clear()
 	item.attach_to_drone()
 	item.ruin_in_mud()
-	if ruined_reasons.size() == 1 and ruined_reasons[0].find("mud puddle") != -1 and item.is_on_table and item.integrity == 100.0:
+	if ruined_reasons.size() == 1 and ruined_reasons[0].find("in the mud") != -1 and item.is_on_table and item.integrity == 100.0:
 		print("  ok   ruin_in_mud emits signal and respawns")
 		passed += 1
 	else:
