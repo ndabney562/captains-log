@@ -39,9 +39,10 @@ func lit(at: Vector3, warm: Node) -> bool:
 
 func _initialize() -> void:
 	create_timer(30.0, true).timeout.connect(quit.bind(1))  # a script error must not leave this running
+	await process_frame  # the first frame sets the window back to its own size
+	root.size = Vector2i(1704, 786)
 	var yard: Node = load("res://scenes/homestead_main.tscn").instantiate()
 	root.add_child(yard)
-	await process_frame
 	await process_frame
 	var warm := yard.find_child("ShaderWarmup", true, false)
 	check(warm != null, "the yard starts a warm-up")
@@ -56,7 +57,8 @@ func _initialize() -> void:
 	check(firs >= 90, "the woods stand in the running yard (%d firs)" % firs)
 	check(yard.find_child("Hills", true, false) != null and yard.find_child("BarnabyDog", true, false) != null, "and the hills and the barbecue after them are built")
 	var effects := get_nodes_in_group("first_seen_in_flight")
-	check(effects.size() >= 8, "drop ring, bead, paper, beacon, dust, rain, fireflies and motes are listed (%d)" % effects.size())
+	check(effects.any(func(n: Node) -> bool: return n is ChiliCan), "the chili can, first seen in chapter 4, is listed")
+	check(effects.size() >= 6, "drop ring, paper, dust, rain, fireflies and motes are listed (%d)" % effects.size())
 	var before := {}
 	for n in effects: before[n] = warm.was_visible(n)
 
@@ -81,7 +83,8 @@ func _initialize() -> void:
 	var lit_before := yard_lamps.map(func(l): return lamps_before.get(l))
 	var stray := {}
 	click_play(yard)
-	check(paused, "PLAY waits for the warm-up")
+	var hud: FPVHud = yard.find_child("FPVHud", true, false)
+	check(hud.page_name == "title", "Play waits for the warm-up")
 	var shown := {}
 	var lamps := {}
 	var burst: Node = warm.extra[0]
@@ -110,6 +113,6 @@ func _initialize() -> void:
 	check(left_on.is_empty(), "hidden effects are hidden again: %s" % ", ".join(left_on))
 	check(yard.find_children("DeliveryBurst*", "", true, false).is_empty(), "no delivery sparks are left behind")
 	click_play(yard)
-	check(not paused, "PLAY works after it")
+	check(hud.page_name == "log", "Play works after it")
 	print("%d passed, %d failed" % [_passed, _failed])
 	quit(1 if _failed > 0 else 0)

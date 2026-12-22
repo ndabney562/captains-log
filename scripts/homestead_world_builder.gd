@@ -249,6 +249,9 @@ func _bind_tex(mat: ShaderMaterial, param: String, path: String) -> void:
 		mat.set_shader_parameter(param, load(path))
 
 func _make_pbr_mat(folder: String, uv_scale: Vector3, rough: float, metal: float) -> StandardMaterial3D:
+	return pbr_mat(folder, uv_scale, rough, metal)
+
+static func pbr_mat(folder: String, uv_scale: Vector3, rough: float, metal: float) -> StandardMaterial3D:
 	var mat := StandardMaterial3D.new()
 	if ResourceLoader.exists(folder + "/albedo.jpg"):
 		mat.albedo_texture = load(folder + "/albedo.jpg")
@@ -427,15 +430,15 @@ func _build_porch_cabin_and_shed(wood_mat: StandardMaterial3D, tin_mat: Standard
 
 	# Warm interior lantern glow behind outhouse crescent vent (diegetic 2x bullseye cue)
 	var vent_glow := MeshInstance3D.new()
-	var vgm := QuadMesh.new(); vgm.size = Vector2(0.46, 0.46)
-	vent_glow.mesh = vgm
+	vent_glow.name = "MoonGlow"
+	vent_glow.mesh = OuthouseInterior.moon_mesh()
 	var vgmat := StandardMaterial3D.new()
 	vgmat.albedo_color = Color(1.0, 0.76, 0.36)
 	vgmat.emission_enabled = true
 	vgmat.emission = Color(1.0, 0.68, 0.24)
 	vgmat.emission_energy_multiplier = 3.0
 	vent_glow.material_override = vgmat
-	vent_glow.position = Vector3(0.0, 2.08, -38.94)
+	vent_glow.position = Vector3(0.0, 2.06, -38.985)
 	root.add_child(vent_glow)
 
 	# Framed 4-pane warm glowing cabin windows
@@ -977,6 +980,9 @@ func get_hawk_position() -> Vector3:
 	if _hawk_root != null:
 		return _hawk_root.global_position
 	return Vector3(0.0, 999.0, 0.0)
+
+func get_dave() -> BigDave:
+	return _dad_root
 
 func get_dad_position() -> Vector3:
 	if _dad_root != null:

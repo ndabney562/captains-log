@@ -3,7 +3,20 @@
 All notable changes to **Outhouse Airlift** are documented here.
 
 ## [Unreleased]
+### Added
+- **A story in five chapters:** The brisket, Uncle Rick's sushi, Rain and coffee, The chili contest, Someone's knocking. Each has its own errands, pace and ending. You can get caught and try again, and a finished chapter gets a grade and an upgrade to pick. The 90-second rush is still there.
+- Big Dave can see the drone. Fly low or behind him, or suspicion climbs.
+- A can of store-bought chili to swap in at the picnic table.
+
+### Changed
+- **New look on every screen:** the yard fills the picture, with one line of story, one goal and thin bars over it. The title, story pages, flying, outhouse, pause, upgrades and settings all match, on desktop and on a phone held either way.
+- **The inside of the outhouse** is built from the yard's boards, with daylight between them and through the moon, a plank door that rattles, a lantern and an empty roll. It was flat orange walls.
+- The outhouse door glows in the shape of the moon instead of a yellow square.
+- The upgrades have plain names. Sound moved into Settings; `M` no longer mutes, because it also switched the flight mode.
+
 ### Fixed
+- The loading page shows the game's name instead of the engine's logo.
+- Launch always starts on the pad. Holding push while launching used to fling the parked drone away.
 - The conifers are full-size firs with real needles. They used to be 1 m sapling scans stretched 3 to 8 times, so the needles looked like paper strips.
 - The grass is green in the evening sun instead of yellow.
 - Wooded hills rise all round the yard. The ground used to stop at a flat dark band.

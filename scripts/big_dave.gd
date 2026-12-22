@@ -59,6 +59,20 @@ static func on_the_way(x: float, z: float, margin: float) -> bool:
 			return true
 	return false
 
+## What he can spot: near enough, roughly in front of him, and above the chairs and tables.
+const SIGHT_M := 16.0
+const SIGHT_HALF_DEG := 55.0
+const HIDDEN_BELOW_M := 2.2
+
+func can_see(point: Vector3) -> bool:
+	var to := Vector2(point.x - position.x, point.z - position.z)
+	if to.length() > SIGHT_M or point.y - position.y < HIDDEN_BELOW_M:
+		return false
+	return absf(rad_to_deg(to.angle_to(Vector2(sin(rotation.y), cos(rotation.y))))) <= SIGHT_HALF_DEG
+
+func at_grill() -> bool:
+	return _pause > 0.0
+
 func loop_seconds() -> float:
 	return _length / SPEED + GRILL_PAUSE + EASE * 2.0
 

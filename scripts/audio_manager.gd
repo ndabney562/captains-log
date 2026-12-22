@@ -9,7 +9,7 @@ class_name AudioManager
 ## Voices: door-kick thud, text-excuse chime, gnome bowling clatter, magnetic TP snap,
 ## Throne Room flush + delivery fanfare, and the 3D Big Dave grill sizzle loop.
 ## The drone rotor hum lives in DroneAudioSynth (throttle-reactive generator).
-## Also owns the HUD mute toggle (button + [M] key), persisted to user://audio.cfg.
+## Also owns mute (the Sound slider in Settings), persisted to user://audio.cfg.
 
 const RATE: int = 22050
 const SAVE_PATH: String = "user://audio.cfg"
@@ -18,7 +18,6 @@ var muted: bool = false
 var _streams: Dictionary = {}
 var _voices: Dictionary = {}
 var _sizzle: AudioStreamPlayer3D
-var _mute_btn: Button
 var _rng := RandomNumberGenerator.new()
 
 func _ready() -> void:
@@ -35,7 +34,6 @@ func _ready() -> void:
 		p.volume_db = _base_db(key)
 		add_child(p)
 		_voices[key] = p
-	_build_mute_button()
 	_apply_mute()
 
 func _base_db(key: String) -> float:
@@ -75,14 +73,10 @@ func start_grill_sizzle(world_pos: Vector3, parent: Node) -> void:
 	_sizzle.global_position = world_pos
 	_sizzle.play()
 
-func toggle_mute() -> void:
-	muted = not muted
+func set_muted(on: bool) -> void:
+	muted = on
 	_apply_mute()
 	_save_pref()
-
-func _unhandled_input(event: InputEvent) -> void:
-	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_M:
-		toggle_mute()
 
 # ---------------------------------------------------------------- internals
 
@@ -93,9 +87,6 @@ func _play(key: String) -> void:
 
 func _apply_mute() -> void:
 	AudioServer.set_bus_mute(0, muted)
-	if _mute_btn != null:
-		_mute_btn.text = "SND OFF" if muted else "SND ON"
-		_mute_btn.modulate = Color(1.0, 0.55, 0.5) if muted else Color(1, 1, 1)
 
 func _load_pref() -> void:
 	var cf := ConfigFile.new()
@@ -106,32 +97,6 @@ func _save_pref() -> void:
 	var cf := ConfigFile.new()
 	cf.set_value("audio", "muted", muted)
 	cf.save(SAVE_PATH)
-
-func _build_mute_button() -> void:
-	var layer := CanvasLayer.new()
-	layer.layer = 30
-	layer.process_mode = Node.PROCESS_MODE_ALWAYS
-	add_child(layer)
-	_mute_btn = Button.new()
-	_mute_btn.focus_mode = Control.FOCUS_NONE
-	_mute_btn.anchor_left = 1.0
-	_mute_btn.anchor_right = 1.0
-	_mute_btn.offset_left = -96.0
-	_mute_btn.offset_right = -14.0
-	_mute_btn.offset_top = 54.0
-	_mute_btn.offset_bottom = 88.0
-	_mute_btn.add_theme_font_size_override("font_size", 12)
-	_mute_btn.add_theme_color_override("font_color", Color(0.92, 0.96, 1.0))
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.05, 0.08, 0.13, 0.72)
-	sb.border_color = Color(0.75, 0.85, 0.95, 0.40)
-	sb.set_border_width_all(1)
-	sb.set_corner_radius_all(12)
-	_mute_btn.add_theme_stylebox_override("normal", sb)
-	_mute_btn.add_theme_stylebox_override("hover", sb)
-	_mute_btn.add_theme_stylebox_override("pressed", sb)
-	_mute_btn.pressed.connect(toggle_mute)
-	layer.add_child(_mute_btn)
 
 # ---------------------------------------------------------------- synthesis
 

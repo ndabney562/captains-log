@@ -67,16 +67,14 @@ func _cover_screen() -> void:
 	cover.layer = 100
 	add_child(cover)
 	var back := ColorRect.new()
-	back.color = Color(0.07, 0.06, 0.05)
+	back.color = Color("0b1508")
 	back.set_anchors_preset(Control.PRESET_FULL_RECT)
 	cover.add_child(back)
-	var text := Label.new()
-	text.text = "Getting the yard ready…"
-	text.add_theme_font_size_override("font_size", 26)
-	text.add_theme_color_override("font_color", Color(1.0, 0.86, 0.6))
-	text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	text.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	var text := UiLook.column(6)
+	text.alignment = BoxContainer.ALIGNMENT_CENTER
 	text.set_anchors_preset(Control.PRESET_FULL_RECT)
+	text.add_child(UiLook.title("Captain's Log", 54))
+	text.add_child(UiLook.words("Getting the yard ready…", 18))
 	cover.add_child(text)
 	get_tree().root.gui_disable_input = true
 

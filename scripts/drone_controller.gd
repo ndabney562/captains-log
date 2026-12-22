@@ -66,6 +66,8 @@ var _mouse_captured: bool = false
 var _pendulum_offset: Vector3 = Vector3(0.0, -0.65, 0.0)
 var _pendulum_vel: Vector3 = Vector3.ZERO
 var _chase_yaw: float = 0.0
+const CHASE_OFFSET := Vector3(0.0, 0.95, 2.55)
+var _chase_offset := CHASE_OFFSET
 var _shake_amp: float = 0.0
 var _time: float = 0.0
 
@@ -88,8 +90,9 @@ var _rear_leds: Array[StandardMaterial3D] = []
 var _prop_wash: GPUParticles3D
 var _drop_ring: MeshInstance3D
 var _drop_ring_mat: StandardMaterial3D
-var _arc_beads: Array[MeshInstance3D] = []
-var _tp_ribbon: Array[MeshInstance3D] = []
+const TP_JOINTS := 12
+const TP_STEP := 0.11
+var _tp_ribbon: MeshInstance3D
 var _tp_pts: Array[Vector3] = []
 var _was_on_target: bool = false
 var _lock_ping_cd: float = 0.0
@@ -99,6 +102,11 @@ var _scroll_alt_impulse: float = 0.0
 var agl_height: float = 2.0
 var is_perched: bool = false
 var is_mobile_device: bool = false
+var parked: bool = false
+## Where the current errand goes, and how close to it counts as over it.
+var drop_target: Vector3 = Vector3(0.0, 1.8, -38.4)
+var drop_radius: float = 2.65
+var drain_scale: float = 1.0
 var touch_move: Vector2 = Vector2.ZERO
 var touch_throttle: float = 0.0
 var touch_boost: bool = false
@@ -115,7 +123,7 @@ func _ready() -> void:
 	_build_prop_wash_particles()
 	_build_ballistic_drop_ring()
 	_build_tp_ribbon()
-	is_mobile_device = OS.has_feature("mobile") or OS.has_feature("ios") or OS.has_feature("android") or OS.has_feature("web_ios") or OS.has_feature("web_android")
+	is_mobile_device = UiLook.by_touch()
 	_apply_camera_mode()
 	# Browsers reject pointer lock without a click; the first click in _unhandled_input or the menu takes it.
 	if not is_mobile_device and not OS.has_feature("web"):
@@ -315,49 +323,33 @@ func _build_ballistic_drop_ring() -> void:
 	_drop_ring.top_level = true
 	_drop_ring.visible = false
 	var tm := TorusMesh.new()
-	tm.inner_radius = 0.38
-	tm.outer_radius = 0.48
+	tm.inner_radius = 0.40
+	tm.outer_radius = 0.43
 	_drop_ring.mesh = tm
 	_drop_ring_mat = StandardMaterial3D.new()
-	_drop_ring_mat.albedo_color = Color(0.32, 1.0, 0.68, 0.85)
-	_drop_ring_mat.emission_enabled = true
-	_drop_ring_mat.emission = Color(0.32, 1.0, 0.68)
-	_drop_ring_mat.emission_energy_multiplier = 2.6
+	_drop_ring_mat.albedo_color = Color(1.0, 1.0, 1.0, 0.55)
 	_drop_ring_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	_drop_ring_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	_drop_ring.material_override = _drop_ring_mat
 	_drop_ring.add_to_group(ShaderWarmup.GROUP)
 	add_child(_drop_ring)
 
-	var bead_mesh := SphereMesh.new()
-	bead_mesh.radius = 0.055
-	bead_mesh.height = 0.11
-	for _b: int in 8:
-		var bead := MeshInstance3D.new()
-		bead.top_level = true
-		bead.visible = false
-		bead.mesh = bead_mesh
-		bead.material_override = _drop_ring_mat
-		add_child(bead)
-		_arc_beads.append(bead)
-	_arc_beads[0].add_to_group(ShaderWarmup.GROUP)
-
 func _build_tp_ribbon() -> void:
-	var rm := BoxMesh.new()
-	rm.size = Vector3(0.11, 0.015, 0.36)
-	var rmat := StandardMaterial3D.new()
-	rmat.albedo_color = Color(0.98, 0.97, 0.94)
-	rmat.roughness = 0.92
-	for _i: int in 10:
-		var seg := MeshInstance3D.new()
-		seg.top_level = true
-		seg.visible = false
-		seg.mesh = rm
-		seg.material_override = rmat
-		add_child(seg)
-		_tp_ribbon.append(seg)
-		_tp_pts.append(Vector3.ZERO)
-	_tp_ribbon[1].add_to_group(ShaderWarmup.GROUP)
+	var paper := StandardMaterial3D.new()
+	paper.albedo_color = Color(0.86, 0.84, 0.80)
+	paper.roughness = 0.95
+	paper.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_tp_ribbon = MeshInstance3D.new()
+	_tp_ribbon.name = "PaperTrail"
+	_tp_ribbon.top_level = true
+	_tp_ribbon.visible = false
+	_tp_ribbon.mesh = ImmediateMesh.new()
+	_tp_ribbon.material_override = paper
+	_tp_ribbon.custom_aabb = AABB(Vector3.ONE * -3.0, Vector3.ONE * 6.0)
+	add_child(_tp_ribbon)
+	_tp_pts.resize(TP_JOINTS)
+	_draw_tp_ribbon()  # so the warm-up has something to draw
+	_tp_ribbon.add_to_group(ShaderWarmup.GROUP)
 
 func _apply_angular_locks() -> void:
 	axis_lock_angular_x = not is_acro
@@ -387,6 +379,8 @@ func cycle_camera_mode() -> void:
 	_apply_camera_mode()
 
 func _unhandled_input(event: InputEvent) -> void:
+	if parked:
+		return
 	if event is InputEventMouseButton and event.pressed:
 		if event.button_index == MOUSE_BUTTON_WHEEL_UP:
 			_scroll_alt_impulse = clampf(_scroll_alt_impulse + 0.65, -1.0, 1.0)
@@ -399,8 +393,9 @@ func _unhandled_input(event: InputEvent) -> void:
 			return
 
 	if event is InputEventMouseMotion and _mouse_grace <= 0.0 and _mouse_captured:
-		yaw_rad -= event.relative.x * mouse_sensitivity
-		_gimbal_pitch = clampf(_gimbal_pitch - event.relative.y * mouse_sensitivity * 0.62, -1.15, 0.25)
+		var moved: Vector2 = event.screen_relative * UiLook.look_scale(get_window())
+		yaw_rad -= moved.x * mouse_sensitivity
+		_gimbal_pitch = clampf(_gimbal_pitch - moved.y * mouse_sensitivity * 0.62, -1.15, 0.25)
 
 	if event is InputEventJoypadButton and event.pressed:
 		var jb: InputEventJoypadButton = event as InputEventJoypadButton
@@ -446,7 +441,17 @@ func _apply_camera_mode() -> void:
 		optics_rect.visible = (cam_mode == CameraMode.FPV) or nvg_on
 	camera_mode_changed.emit(get_camera_mode_name())
 
+## A parked drone stands still and ignores every control, so nothing moves it while nobody is flying.
+func set_parked(on: bool) -> void:
+	parked = on
+	freeze_mode = RigidBody3D.FREEZE_MODE_STATIC
+	freeze = on
+	linear_velocity = Vector3.ZERO
+	angular_velocity = Vector3.ZERO
+
 func _physics_process(delta: float) -> void:
+	if parked:
+		return
 	if _mouse_grace > 0.0:
 		_mouse_grace -= delta
 	if battery_pct <= 0.0:
@@ -499,8 +504,6 @@ func _physics_process(delta: float) -> void:
 		yaw_rad += yaw_in * yaw_rate_rad * delta
 		gimbal_pivot.rotation = Vector3(_gimbal_pitch, yaw_rad, 0.0)
 		visual_rig.rotation = Vector3(0.0, yaw_rad, 0.0)
-		_chase_yaw = lerp_angle(_chase_yaw, yaw_rad, delta * 7.0)
-		chase_pivot.rotation = Vector3(0.0, _chase_yaw, 0.0)
 		throttle_norm = 0.08
 	elif not is_acro:
 		_step_stabilized(delta, fwd_in, str_in, yaw_in, thr_in, boosting, load_kg)
@@ -534,6 +537,8 @@ func _physics_process(delta: float) -> void:
 		lm.emission = led_col
 		lm.emission_energy_multiplier = led_energy
 
+	_place_chase_cam(delta)
+
 	# Subtle FOV speed punch (gentle so it never feels disorienting)
 	var spd: float = linear_velocity.length()
 	var target_fov: float = base_fov + minf(8.0, spd * 0.55) + (5.0 if boosting else 0.0)
@@ -550,7 +555,7 @@ func _physics_process(delta: float) -> void:
 		battery_pct = minf(100.0, battery_pct + delta * (50.0 if is_perched else 28.0))
 	else:
 		var drain_mult: float = 0.65 if upgrade_lipo_6s else 1.0
-		var drain: float = (battery_drain_base + throttle_norm * 0.24 + load_kg * 0.12 + (0.24 if boosting else 0.0)) * drain_mult * delta
+		var drain: float = (battery_drain_base + throttle_norm * 0.24 + load_kg * 0.12 + (0.24 if boosting else 0.0)) * drain_mult * drain_scale * delta
 		battery_pct = maxf(0.0, battery_pct - drain)
 		if battery_pct <= 0.0:
 			battery_depleted.emit()
@@ -587,10 +592,8 @@ func _step_stabilized(delta: float, fwd_in: float, str_in: float, yaw_in: float,
 	roll_rad = lerpf(roll_rad, -str_in * tilt_rad, clampf(delta * 7.5, 0.0, 1.0))
 
 	# Smooth Chase Camera + Horizon-Stabilized FPV Gimbal (no dizzying camera lurch)
-	_chase_yaw = lerp_angle(_chase_yaw, yaw_rad, clampf(delta * 7.5, 0.0, 1.0))
 	gimbal_pivot.rotation = Vector3(_gimbal_pitch + pitch_rad * 0.22, yaw_rad, roll_rad * 0.18)
 	visual_rig.rotation = Vector3(pitch_rad, yaw_rad, roll_rad)
-	chase_pivot.rotation = Vector3(clampf(_gimbal_pitch * 0.45, -0.45, 0.18), _chase_yaw, roll_rad * 0.16)
 	drop_cam.rotation = Vector3(-PI * 0.5, yaw_rad, 0.0)
 
 	throttle_norm = clampf(0.40 + thr_in * 0.28 + Vector2(fwd_in, str_in).length() * 0.22 + load_kg * 0.08 + (0.20 if boosting else 0.0), 0.1, 1.0)
@@ -609,6 +612,27 @@ func _step_acro(delta: float, fwd_in: float, str_in: float, yaw_in: float, thr_i
 	gimbal_pivot.rotation = Vector3(_gimbal_pitch, 0.0, 0.0)
 	visual_rig.rotation = Vector3.ZERO
 
+## The chase camera swings round behind the drone. If something solid is in between it
+## looks from higher up, and if that is blocked too (under the porch roof) it moves in.
+func _place_chase_cam(delta: float) -> void:
+	_chase_yaw = lerp_angle(_chase_yaw, yaw_rad, clampf(delta * 7.5, 0.0, 1.0))
+	var behind := Basis(Vector3.UP, _chase_yaw)
+	var want := Vector3.ZERO
+	var space := get_world_3d().direct_space_state
+	for offset: Vector3 in [CHASE_OFFSET, Vector3(0.0, 1.9, 2.1), Vector3(0.0, 2.6, 1.2)]:
+		var eye := PhysicsRayQueryParameters3D.create(global_position + Vector3.UP * 0.2, global_position + behind * offset, 1, [get_rid()])
+		var hit := space.intersect_ray(eye)
+		if hit.is_empty():
+			want = offset
+			break
+		if want == Vector3.ZERO:
+			want = offset * clampf((hit.position as Vector3).distance_to(eye.from) / eye.from.distance_to(eye.to) * 0.85, 0.3, 1.0)
+	_chase_offset = _chase_offset.lerp(want, clampf(delta * 6.0, 0.0, 1.0))
+	var down := atan2(_chase_offset.y, _chase_offset.z) - atan2(CHASE_OFFSET.y, CHASE_OFFSET.z)
+	chase_pivot.global_transform = Transform3D(
+		behind * Basis.from_euler(Vector3(clampf(_gimbal_pitch * 0.45, -0.45, 0.18) - down, 0.0, 0.0 if is_acro else roll_rad * 0.16)),
+		global_position + behind * _chase_offset)
+
 func _step_carried_payload(delta: float) -> void:
 	var rest := Vector3(0.0, -winch_length, 0.0)
 	var sway_scale: float = 0.40 if upgrade_gyro_winch else 0.78
@@ -625,31 +649,42 @@ func _step_carried_payload(delta: float) -> void:
 	var bank_deg: float = 0.0 if upgrade_gyro_winch else rad_to_deg(maxf(absf(pitch_rad), absf(roll_rad)))
 	carried_item.tick_carried(delta, bank_deg, is_raining and not upgrade_waterproof)
 
+## The loose end of the roll: it hangs, and streams out behind when the drone moves.
 func _update_tp_ribbon(delta: float) -> void:
-	var show_tp: bool = (carried_item != null and carried_item.item_id == "tp")
-	if not show_tp:
-		for seg: MeshInstance3D in _tp_ribbon:
-			seg.visible = false
+	if carried_item == null or carried_item.item_id != "tp":
+		_tp_ribbon.visible = false
 		return
 	var anchor: Vector3 = carried_item.global_position
-	if not _tp_ribbon[0].visible:
-		for i: int in _tp_pts.size():
-			_tp_pts[i] = anchor - Vector3(0.0, 0.0, float(i) * 0.25)
+	if not _tp_ribbon.visible:
+		_tp_ribbon.visible = true
+		for i: int in TP_JOINTS: _tp_pts[i] = anchor + Vector3.DOWN * TP_STEP * i
 	_tp_pts[0] = anchor
-	for i: int in range(1, _tp_pts.size()):
-		var flutter := Vector3(sin(_time * 14.0 + float(i) * 0.9) * 0.14, -0.06, cos(_time * 11.0 + float(i)) * 0.08)
-		var target_p: Vector3 = _tp_pts[i - 1] + (wind_vector * 0.18 + flutter) * delta * 6.0
-		var diff: Vector3 = _tp_pts[i] - _tp_pts[i - 1]
-		if diff.length() > 0.34:
-			diff = diff.normalized() * 0.34
-		_tp_pts[i] = (_tp_pts[i - 1] + diff).lerp(target_p, clampf(delta * 10.0, 0.0, 1.0))
-		var seg: MeshInstance3D = _tp_ribbon[i]
-		seg.visible = true
-		seg.global_position = (_tp_pts[i - 1] + _tp_pts[i]) * 0.5
-		var dir: Vector3 = _tp_pts[i] - _tp_pts[i - 1]
-		if dir.length_squared() > 0.0004:
-			seg.look_at(_tp_pts[i], Vector3.UP)
-	_tp_ribbon[0].visible = false
+	for i: int in range(1, TP_JOINTS):
+		var loose := float(i) / TP_JOINTS
+		var flutter := Vector3(sin(_time * 9.0 - i * 0.8), 0.0, cos(_time * 7.0 - i * 0.9)) * 0.9 * loose
+		var p := _tp_pts[i] + (wind_vector * 0.25 + flutter + Vector3.DOWN * 1.8) * delta
+		var away := p - _tp_pts[i - 1]
+		if away.length_squared() < 0.000001: away = Vector3.DOWN
+		_tp_pts[i] = _tp_pts[i - 1] + away.normalized() * TP_STEP
+	_draw_tp_ribbon()
+
+func _draw_tp_ribbon() -> void:
+	_tp_ribbon.global_transform = Transform3D(Basis.IDENTITY, _tp_pts[0])
+	var paper := _tp_ribbon.mesh as ImmediateMesh
+	paper.clear_surfaces()
+	paper.surface_begin(Mesh.PRIMITIVE_TRIANGLE_STRIP)
+	var across := global_transform.basis.x
+	for i: int in TP_JOINTS:
+		var run := _tp_pts[mini(i + 1, TP_JOINTS - 1)] - _tp_pts[maxi(i - 1, 0)]
+		if run.length_squared() < 0.000001: run = Vector3.DOWN
+		var side := across.rotated(run.normalized(), sin(_time * 5.0 - i * 0.7) * 0.5 * i / TP_JOINTS)
+		side = side.slide(run.normalized())
+		side = side.normalized() if side.length_squared() > 0.0001 else Vector3.RIGHT
+		paper.surface_set_normal(run.normalized().cross(side))
+		paper.surface_add_vertex(_tp_pts[i] - _tp_pts[0] - side * 0.05)
+		paper.surface_set_normal(run.normalized().cross(side))
+		paper.surface_add_vertex(_tp_pts[i] - _tp_pts[0] + side * 0.05)
+	paper.surface_end()
 
 func _update_ballistic_drop_ring() -> void:
 	if _drop_ring == null:
@@ -660,19 +695,15 @@ func _update_ballistic_drop_ring() -> void:
 		_drop_ring.visible = false
 		_was_on_target = false
 		is_target_locked = false
-		for bead: MeshInstance3D in _arc_beads:
-			bead.visible = false
 		return
 
 	var p: Vector3 = carried_item.global_position
 	var v: Vector3 = linear_velocity
 	var land_pos: Vector3 = p
-	var land_t: float = 0.08
 	for step: int in 24:
 		var t: float = float(step + 1) * 0.08
 		var test_p: Vector3 = p + v * t + Vector3(0.0, -4.905 * t * t, 0.0)
 		var gy: float = HomesteadWorldBuilder.get_terrain_height(test_p.x, test_p.z)
-		land_t = t
 		if test_p.y <= gy + 0.05:
 			land_pos = Vector3(test_p.x, gy + 0.06, test_p.z)
 			break
@@ -680,28 +711,17 @@ func _update_ballistic_drop_ring() -> void:
 
 	_drop_ring.visible = true
 	_drop_ring.global_position = land_pos
-	var dist_oh: float = Vector2(land_pos.x, land_pos.z + 38.4).length()
-	var on_target: bool = dist_oh < 2.65
+	var on_target: bool = Vector2(land_pos.x - drop_target.x, land_pos.z - drop_target.z).length() < drop_radius
 	is_target_locked = on_target
 	if on_target and not _was_on_target and _lock_ping_cd <= 0.0:
 		_lock_ping_cd = 1.25
 		drop_target_locked.emit()
 	_was_on_target = on_target
 
-	var col: Color = Color(1.0, 0.84, 0.22, 0.95) if on_target else Color(0.32, 0.95, 0.72, 0.65)
+	var col: Color = Color(UiLook.GOLD, 0.95) if on_target else Color(1.0, 1.0, 1.0, 0.55)
 	_drop_ring_mat.albedo_color = col
-	_drop_ring_mat.emission = col
 	var s: float = (1.18 + sin(_time * 12.0) * 0.1) if on_target else 1.0
 	_drop_ring.scale = Vector3(s, s, s)
-
-	for bi: int in _arc_beads.size():
-		var frac: float = float(bi + 1) / float(_arc_beads.size() + 1)
-		var bt: float = land_t * frac
-		var bp: Vector3 = p + v * bt + Vector3(0.0, -4.905 * bt * bt, 0.0)
-		_arc_beads[bi].visible = true
-		_arc_beads[bi].global_position = bp
-		var bs: float = lerpf(0.7, 1.15, frac)
-		_arc_beads[bi].scale = Vector3(bs, bs, bs)
 
 func hook_item(item: PayloadItem) -> void:
 	if carried_item != null:
@@ -721,14 +741,26 @@ func release_cargo() -> PayloadItem:
 	var release_vel: Vector3 = linear_velocity
 	# Smart Target-Lock Drop Assist: gentle nudge toward the drop zone when locked
 	if is_target_locked:
-		var target_pt := Vector3(0.0, 1.8, -38.4)
-		var to_t: Vector3 = target_pt - released.global_position
+		var to_t: Vector3 = drop_target - released.global_position
 		var horiz_nudge := Vector3(to_t.x, 0.0, to_t.z) * 0.42
 		release_vel = release_vel.lerp(Vector3(horiz_nudge.x, release_vel.y, horiz_nudge.z), 0.35)
 	is_target_locked = false
 	released.release_with_velocity(release_vel)
 	cargo_changed.emit(null)
 	return released
+
+## The cargo is already gone (spilled or soaked): let go of nothing.
+func lose_cargo() -> void:
+	carried_item = null
+	is_target_locked = false
+	cargo_changed.emit(null)
+
+func hide_optics() -> void:
+	optics_rect.visible = nvg_on
+
+func spin_props(delta: float, speed: float) -> void:
+	for i in props.size():
+		props[i].rotate_y(delta * speed * (1.0 if i % 2 == 0 else -1.0))
 
 func reset_to_pad() -> void:
 	if carried_item != null:
@@ -742,6 +774,7 @@ func reset_to_pad() -> void:
 	angular_velocity = Vector3.ZERO
 	yaw_rad = 0.0
 	_chase_yaw = 0.0
+	_chase_offset = CHASE_OFFSET
 	pitch_rad = 0.0
 	roll_rad = 0.0
 	_gimbal_pitch = -0.14
