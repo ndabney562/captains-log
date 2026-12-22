@@ -39,6 +39,7 @@ func lit(at: Vector3, warm: Node) -> bool:
 
 func _initialize() -> void:
 	create_timer(30.0, true).timeout.connect(quit.bind(1))  # a script error must not leave this running
+	await process_frame  # the first frame sets the window back to its own size
 	root.size = Vector2i(1704, 786)
 	var yard: Node = load("res://scenes/homestead_main.tscn").instantiate()
 	root.add_child(yard)

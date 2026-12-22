@@ -3,7 +3,7 @@ class_name UpgradeManager
 
 ## Phase 4A: Porch Upgrade Bench & Persistent Stats (user://save_stats.cfg)
 ## Manages 4 hardware upgrades purchased with earned delivery points:
-##   1. lipo_6s       (500 pts) — -35% battery drain & +15% flight speed/climb
+##   1. lipo_6s       (500 pts) — Flies longer, and a bit faster/climb
 ##   2. waterproof    (650 pts) — Shields water-sensitive cargo from rainstorms
 ##   3. gyro_winch    (800 pts) — Cuts pendulum sway in half & prevents coffee spills
 ##   4. crossfire_rx  (450 pts) — Eliminates corrugated metal shed RF static
@@ -16,30 +16,30 @@ const CATALOG := [
 	{
 		"id": "lipo_6s",
 		"key": "1",
-		"name": "6S High-Capacity LiPo",
+		"name": "Bigger battery",
 		"cost": 500,
-		"desc": "-35% battery drain & +15% flight speed"
+		"desc": "Flies longer, and a bit faster"
 	},
 	{
 		"id": "waterproof",
 		"key": "2",
-		"name": "Waterproof Cargo Pod",
+		"name": "Rain cover",
 		"cost": 650,
-		"desc": "Blocks rainstorm soak on TP & Phone"
+		"desc": "Paper and phone stay dry"
 	},
 	{
 		"id": "gyro_winch",
 		"key": "3",
-		"name": "Gyro-Stabilized Winch",
+		"name": "Steady cable",
 		"cost": 800,
-		"desc": "50% less swing & zero Coffee tilt-spill"
+		"desc": "Swings less and never spills coffee"
 	},
 	{
 		"id": "crossfire_rx",
 		"key": "4",
-		"name": "Crossfire High-Gain RX",
+		"name": "Stronger signal",
 		"cost": 450,
-		"desc": "Eliminates metal shed RF static"
+		"desc": "Clear picture behind the shed"
 	}
 ]
 

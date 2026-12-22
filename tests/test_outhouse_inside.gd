@@ -1,0 +1,55 @@
+extends SceneTree
+## The inside of the outhouse is built from the yard's own boards, lets the yard show through the gaps and the
+## moon, and stands in for the outside while the camera is in it.
+
+var _failed := 0
+
+func check(ok: bool, label: String) -> void:
+	print("  %s %s" % ["ok  " if ok else "FAIL", label])
+	if not ok: _failed += 1
+
+func _initialize() -> void:
+	create_timer(40.0, true).timeout.connect(quit.bind(1))
+	await process_frame
+	var yard: Node = load("res://scenes/homestead_main.tscn").instantiate()
+	root.add_child(yard)
+	await process_frame
+	await process_frame
+	var throne: ThroneRoomController = yard.get_node("MissionDirector").throne
+	var outside: Node3D = yard.get_node("Outhouse")
+	var boards: Texture2D = load("res://assets/textures/wood_planks/albedo.jpg")
+	var room: Node = throne.find_child("OuthouseInterior", true, false)
+	check(room != null, "the inside is there")
+	if room == null:
+		quit(1)
+		return
+	for part in ["Walls", "Door"]:
+		var m := room.find_child(part, true, false) as MeshInstance3D
+		check(m != null and (m.material_override as StandardMaterial3D).albedo_texture == boards, "%s: the yard's own boards" % part)
+	check(outside.visible, "from the yard the outhouse is seen from outside")
+	throne.enter_throne_view()
+	check(not outside.visible, "sitting inside, only the inside is drawn")
+	var door := room.find_child("Door", true, false) as Node3D
+	var still := door.position
+	throne.door_knock_active = true
+	var moved := false
+	for i in 6:
+		throne._time += 0.013
+		throne._rattle_door()
+		moved = moved or not door.position.is_equal_approx(still)
+	check(moved, "a knock rattles the door")
+	throne.door_knock_active = false
+	throne._rattle_door()
+	check(door.position.is_equal_approx(still), "and it hangs still after")
+	throne.exit_to_drone_view()
+	check(outside.visible, "flying again, the outhouse is back")
+	var moon := OuthouseInterior.moon()
+	check(not Geometry2D.is_point_in_polygon(Vector2(0.12, 2.08), moon) and Geometry2D.is_point_in_polygon(Vector2(-0.2, 2.06), moon), "the opening is a moon")
+	var open := true
+	for board: PackedVector2Array in OuthouseInterior.door_boards():
+		if Geometry2D.is_point_in_polygon(Vector2(-0.18, 2.06), board): open = false
+	check(open, "you can see out through it")
+	var glow := yard.find_child("MoonGlow", true, false) as MeshInstance3D
+	check(glow != null and not glow.mesh is QuadMesh, "from outside a moon glows on the door, not a square")
+	print("outhouse_inside: ", "PASS" if _failed == 0 else "FAIL (%d)" % _failed)
+	quit(0 if _failed == 0 else 1)

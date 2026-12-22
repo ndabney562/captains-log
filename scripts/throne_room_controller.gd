@@ -48,78 +48,18 @@ var _kick_shake: float = 0.0
 var _base_cam_pos: Vector3 = Vector3(0.0, 1.52, -0.32)
 
 var throne_cam: Camera3D
-var _tp_tube: MeshInstance3D
-var _door_bot: MeshInstance3D
-var _door_latch: MeshInstance3D
-var _interior_light: OmniLight3D
+var room: OuthouseInterior
 
 func _ready() -> void:
 	position = Vector3(0.0, 0.0, -40.0)
 	_build_interior_set()
 
 func _build_interior_set() -> void:
-	var wood := StandardMaterial3D.new()
-	wood.albedo_color = Color(0.36, 0.24, 0.15)
-	wood.roughness = 0.90
-
-	var dark_wood := StandardMaterial3D.new()
-	dark_wood.albedo_color = Color(0.22, 0.14, 0.09)
-	dark_wood.roughness = 0.92
-
-	var tube_mat := StandardMaterial3D.new()
-	tube_mat.albedo_color = Color(0.68, 0.56, 0.42)
-	tube_mat.roughness = 0.88
-
-	var metal := StandardMaterial3D.new()
-	metal.albedo_color = Color(0.55, 0.58, 0.62)
-	metal.metallic = 0.82
-	metal.roughness = 0.35
-
-	for sx: float in [-0.88, 0.88]:
-		var wall := MeshInstance3D.new()
-		var wm := BoxMesh.new(); wm.size = Vector3(0.08, 2.6, 1.9)
-		wall.mesh = wm; wall.material_override = wood
-		wall.position = Vector3(sx, 1.35, 0.0)
-		add_child(wall)
-
-	_door_bot = MeshInstance3D.new()
-	var dbm := BoxMesh.new(); dbm.size = Vector3(1.8, 1.28, 0.06)
-	_door_bot.mesh = dbm; _door_bot.material_override = dark_wood
-	_door_bot.position = Vector3(0.0, 0.64, 0.92)
-	add_child(_door_bot)
-
-	var door_top := MeshInstance3D.new()
-	var dtm := BoxMesh.new(); dtm.size = Vector3(1.8, 0.62, 0.06)
-	door_top.mesh = dtm; door_top.material_override = dark_wood
-	door_top.position = Vector3(0.0, 2.38, 0.92)
-	add_child(door_top)
-
-	_door_latch = MeshInstance3D.new()
-	var lm := BoxMesh.new(); lm.size = Vector3(0.24, 0.06, 0.08)
-	_door_latch.mesh = lm; _door_latch.material_override = metal
-	_door_latch.position = Vector3(0.62, 1.24, 0.86)
-	add_child(_door_latch)
-
-	var holder := MeshInstance3D.new()
-	var hm := CylinderMesh.new(); hm.top_radius = 0.015; hm.bottom_radius = 0.015; hm.height = 0.22
-	holder.mesh = hm; holder.material_override = metal
-	holder.position = Vector3(0.76, 1.18, 0.42)
-	holder.rotation.z = PI * 0.5
-	add_child(holder)
-
-	_tp_tube = MeshInstance3D.new()
-	var tm := CylinderMesh.new(); tm.top_radius = 0.048; tm.bottom_radius = 0.048; tm.height = 0.14
-	_tp_tube.mesh = tm; _tp_tube.material_override = tube_mat
-	_tp_tube.position = Vector3(0.74, 1.18, 0.42)
-	_tp_tube.rotation.z = PI * 0.5
-	add_child(_tp_tube)
-
-	_interior_light = OmniLight3D.new()
-	_interior_light.light_color = Color(1.0, 0.74, 0.40)
-	_interior_light.light_energy = 1.9
-	_interior_light.omni_range = 4.5
-	_interior_light.position = Vector3(0.0, 2.15, 0.25)
-	add_child(_interior_light)
+	room = OuthouseInterior.new()
+	room.build(
+		HomesteadWorldBuilder.pbr_mat("res://assets/textures/wood_planks", Vector3.ONE, 0.86, 0.0),
+		HomesteadWorldBuilder.pbr_mat("res://assets/textures/corrugated_metal", Vector3(2.0, 2.0, 1.0), 0.42, 0.72))
+	add_child(room)
 
 	throne_cam = Camera3D.new()
 	throne_cam.name = "ThroneCamera"
@@ -157,6 +97,7 @@ func enter_throne_view() -> void:
 	is_pushing = false
 	if throne_cam != null:
 		throne_cam.current = true
+	_show_outside(false)
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 
 func exit_to_drone_view() -> void:
@@ -164,6 +105,7 @@ func exit_to_drone_view() -> void:
 	clear_hazards()
 	if throne_cam != null:
 		throne_cam.current = false
+	_show_outside(true)
 
 func on_supply_delivered(was_bullseye: bool) -> void:
 	waiting_for_supply = false
@@ -313,10 +255,14 @@ func _step_text(delta: float) -> void:
 
 func _rattle_door() -> void:
 	var on := 1.0 if door_knock_active else 0.0
-	if _door_bot != null:
-		_door_bot.position.z = 0.92 + sin(_time * 48.0) * 0.025 * on
-	if _door_latch != null:
-		_door_latch.rotation.z = sin(_time * 55.0) * 0.25 * on
+	room.door.position.z = OuthouseInterior.FRONT + sin(_time * 48.0) * 0.018 * on
+	room.latch.rotation.z = sin(_time * 55.0) * 0.25 * on
+
+## The outhouse seen from the yard stands around the room, so it steps aside while the camera is inside.
+func _show_outside(on: bool) -> void:
+	var outside := get_node_or_null("../../Outhouse") as Node3D
+	if outside == null: outside = get_node_or_null("../Outhouse") as Node3D
+	if outside != null: outside.visible = on
 
 func _shake_camera(delta: float, pushing_now: bool) -> void:
 	if throne_cam == null:

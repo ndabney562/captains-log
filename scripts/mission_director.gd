@@ -200,6 +200,7 @@ func _connect_hud() -> void:
 	hud.reply_pressed.connect(throne.send_reply)
 	hud.push_changed.connect(throne.set_pushing)
 	hud.settings_changed.connect(apply_settings)
+	hud.sound_moved.connect(audio.set_muted.bind(false))
 
 func apply_settings() -> void:
 	drone.mouse_sensitivity = 0.0020 * upgrades.mouse_sens_mult

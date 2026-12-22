@@ -17,6 +17,7 @@ signal door_pressed()
 signal reply_pressed(i: int)
 signal push_changed(down: bool)
 signal settings_changed()
+signal sound_moved()
 
 const EDGE := 28.0
 const LINE_SECONDS := 4.2
@@ -146,7 +147,7 @@ func _wide() -> bool:
 
 func _build_flight() -> void:
 	# The line and the goal stand on each other, between the thumbs: the stick on one side, Drop on the other.
-	var w := minf(430, _screen().x - (352.0 if _wide() else 2 * EDGE))
+	var w := minf(484, _screen().x - (352.0 if _wide() else 2 * EDGE))
 	var low := UiLook.column(8)
 	low.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
 	low.offset_left = -w * 0.5 - (20 if _wide() else 0)
@@ -195,12 +196,11 @@ func _build_outhouse() -> void:
 	_strain.custom_minimum_size.y = 8
 	# The steady stretch, where pushing goes fastest.
 	var steady := ColorRect.new()
-	steady.color = Color(UiLook.GOLD, 0.55)
+	steady.color = Color(UiLook.GOLD, 0.9)
 	steady.anchor_left = 0.35
 	steady.anchor_right = 0.78
 	steady.anchor_bottom = 1.0
-	steady.offset_top = 10
-	steady.offset_bottom = 13
+	steady.show_behind_parent = true
 	steady.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_strain.add_child(steady)
 	mid.add_child(_strain)
@@ -407,6 +407,11 @@ func _band(dim := true) -> VBoxContainer:
 	band.add_child(v)
 	return v
 
+func _air(v: VBoxContainer, tall := 6.0) -> void:
+	var gap := Control.new()
+	gap.custom_minimum_size.y = tall
+	v.add_child(gap)
+
 func _measure() -> float:
 	return minf(620, _screen().x - 2 * EDGE)
 
@@ -475,6 +480,7 @@ func show_title(done: int) -> void:
 	var sub := UiLook.words(StoryChapters.label(next), 16)
 	sub.modulate.a = 0.85
 	v.add_child(sub)
+	_air(v, 8)
 	for item in [["Chapters", show_chapters.bind(done)], ["90-second rush", func() -> void: rush_chosen.emit()], ["Settings", show_settings.bind(show_title.bind(done))]]:
 		v.add_child(_on(UiLook.row(item[0], 21), item[1]))
 	_focus(go)
@@ -493,6 +499,7 @@ func show_chapters(done: int) -> void:
 		b.custom_minimum_size.x = 320
 		v.add_child(_on(b, func() -> void: chapter_chosen.emit(i)))
 		if i == mini(done, StoryChapters.count() - 1): _focus(b)
+	_air(v)
 	var back := UiLook.gold("Back", 18)
 	v.add_child(_on(back, show_title.bind(done)))
 
@@ -505,6 +512,7 @@ func show_log_page(i: int, extra: String) -> void:
 	v.add_child(_centred(UiLook.wrapped("%s. %s" % [ch["time"], ch["opening"]], 20, _measure())))
 	if not extra.is_empty():
 		v.add_child(_centred(UiLook.wrapped(extra, 18, _measure(), false, Color(1, 1, 1, 0.75))))
+	_air(v)
 	var b := UiLook.gold("Start")
 	v.add_child(_on(b, func() -> void: log_closed.emit()))
 	_focus(b)
@@ -517,6 +525,7 @@ func show_chapter_end(info: Dictionary) -> void:
 	v.add_child(_centred(UiLook.wrapped("“%s”" % info["line"], 21, _measure())))
 	v.add_child(_facts(info, true))
 	var last: bool = str(info["next"]).is_empty()
+	_air(v)
 	var b := UiLook.gold("The end" if last else "Next: %s" % info["next"], 22)
 	v.add_child(_on(b, func() -> void: next_chosen.emit()))
 	_focus(b)
@@ -528,6 +537,7 @@ func show_caught(info: Dictionary) -> void:
 	v.add_child(_heading("Caught", UiLook.ALERT))
 	v.add_child(_centred(UiLook.wrapped("“%s”" % info["line"], 21, _measure())))
 	v.add_child(_facts(info, false))
+	_air(v)
 	var b := UiLook.gold("Try again", 22)
 	v.add_child(_on(b, func() -> void: retry_chosen.emit()))
 	v.add_child(_on(UiLook.row("Leave", 18), func() -> void: title_chosen.emit()))
@@ -544,6 +554,7 @@ func show_rush_end(info: Dictionary) -> void:
 	v.add_child(_heading("Time's up"))
 	v.add_child(UiLook.words("New best!" if info["is_new_best"] else "Best so far: %d" % info["best_score"], 21, true))
 	v.add_child(_centred(UiLook.wrapped("%d points   ·   %d deliveries   ·   %d through the moon" % [info["score"], info["deliveries"], info["bullseyes"]], 18, _measure())))
+	_air(v)
 	var b := UiLook.gold("Again", 22)
 	v.add_child(_on(b, func() -> void: rush_chosen.emit()))
 	v.add_child(_on(UiLook.row("Leave", 18), func() -> void: title_chosen.emit()))
@@ -590,6 +601,7 @@ func _pause_page() -> void:
 	var v := _band()
 	v.add_theme_constant_override("separation", 0)
 	v.add_child(UiLook.title("Paused", 54))
+	_air(v)
 	var b := UiLook.gold("Resume")
 	v.add_child(_on(b, resume))
 	if _phase == "flying":
@@ -625,6 +637,7 @@ func show_settings(back_to: Callable) -> void:
 		h.add_child(l)
 		h.add_child(_slider(s[1], s[2], s[3]))
 		v.add_child(h)
+	_air(v)
 	var b := UiLook.gold("Done")
 	v.add_child(_on(b, func() -> void:
 		if upgrades != null: upgrades.save_stats()
@@ -647,7 +660,9 @@ func _slider(setting: String, low: float, high: float) -> HSlider:
 	s.add_theme_stylebox_override("grabber_area_highlight", fill)
 	for icon in ["grabber", "grabber_highlight"]: s.add_theme_icon_override(icon, _knob())
 	if upgrades != null: s.value = upgrades.get(setting)
+	if setting == "master_vol" and AudioServer.is_bus_mute(0): s.value = 0.0
 	s.value_changed.connect(func(x: float) -> void:
+		if setting == "master_vol": sound_moved.emit()
 		if upgrades != null: upgrades.set(setting, x)
 		settings_changed.emit())
 	return s
