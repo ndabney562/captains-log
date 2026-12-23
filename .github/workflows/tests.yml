@@ -1,0 +1,42 @@
+name: Tests
+
+on:
+  push:
+    branches: [main, gemini/initial-scaffold]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Install Godot 4.8
+        run: |
+          curl -sSfL https://github.com/godotengine/godot-builds/releases/download/4.8-stable/Godot_v4.8-stable_linux.x86_64.zip -o /tmp/godot.zip
+          unzip -q /tmp/godot.zip -d /tmp/godot
+          mv /tmp/godot/Godot_v4.8-stable_linux.x86_64 /tmp/godot/godot
+      - name: Web loader and build tests
+        run: |
+          node --test tests/web_loader.test.cjs
+          python3 -m unittest tests/test_finish_web_build.py
+      - name: Import assets
+        run: /tmp/godot/godot --headless --import
+      - name: Godot tests
+        run: |
+          failed=0
+          for t in tests/test_*.gd; do
+            echo "== $t"
+            timeout 300 /tmp/godot/godot --headless --script "$t" 2>&1 | tee /tmp/test.log || failed=1
+            if grep -q "SCRIPT ERROR" /tmp/test.log; then failed=1; fi
+          done
+          exit $failed
