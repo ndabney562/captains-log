@@ -33,6 +33,7 @@ jobs:
         run: /tmp/godot/godot --headless --import
       - name: Godot tests
         run: |
+          set -o pipefail
           failed=0
           for t in tests/test_*.gd; do
             echo "== $t"

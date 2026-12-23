@@ -4,15 +4,16 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://cngct7jtgvd4x"
 path.s3tc="res://.godot/imported/WoodenTable_03_nor_gl_1k.jpg-a8338bd98defec3ba4bbb4536eb3c40b.s3tc.ctex"
+path.etc2="res://.godot/imported/WoodenTable_03_nor_gl_1k.jpg-a8338bd98defec3ba4bbb4536eb3c40b.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/models/env/WoodenTable_03/textures/WoodenTable_03_nor_gl_1k.jpg"
-dest_files=["res://.godot/imported/WoodenTable_03_nor_gl_1k.jpg-a8338bd98defec3ba4bbb4536eb3c40b.s3tc.ctex"]
+dest_files=["res://.godot/imported/WoodenTable_03_nor_gl_1k.jpg-a8338bd98defec3ba4bbb4536eb3c40b.s3tc.ctex", "res://.godot/imported/WoodenTable_03_nor_gl_1k.jpg-a8338bd98defec3ba4bbb4536eb3c40b.etc2.ctex"]
 
 [params]
 
