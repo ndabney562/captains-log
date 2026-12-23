@@ -4,16 +4,15 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://51rp8keu73w3"
 path.s3tc="res://.godot/imported/WoodenTable_03_diff_1k.jpg-4517e6389a8918cadeb211033edb64fe.s3tc.ctex"
-path.etc2="res://.godot/imported/WoodenTable_03_diff_1k.jpg-4517e6389a8918cadeb211033edb64fe.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"imported_formats": ["s3tc_bptc"],
 "vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/models/env/WoodenTable_03/textures/WoodenTable_03_diff_1k.jpg"
-dest_files=["res://.godot/imported/WoodenTable_03_diff_1k.jpg-4517e6389a8918cadeb211033edb64fe.s3tc.ctex", "res://.godot/imported/WoodenTable_03_diff_1k.jpg-4517e6389a8918cadeb211033edb64fe.etc2.ctex"]
+dest_files=["res://.godot/imported/WoodenTable_03_diff_1k.jpg-4517e6389a8918cadeb211033edb64fe.s3tc.ctex"]
 
 [params]
 

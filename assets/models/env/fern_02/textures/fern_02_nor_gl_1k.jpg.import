@@ -4,16 +4,15 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://cqfpb5su78fmq"
 path.s3tc="res://.godot/imported/fern_02_nor_gl_1k.jpg-2b7a6f34e5d4c19f9ada0486922134c4.s3tc.ctex"
-path.etc2="res://.godot/imported/fern_02_nor_gl_1k.jpg-2b7a6f34e5d4c19f9ada0486922134c4.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"imported_formats": ["s3tc_bptc"],
 "vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/models/env/fern_02/textures/fern_02_nor_gl_1k.jpg"
-dest_files=["res://.godot/imported/fern_02_nor_gl_1k.jpg-2b7a6f34e5d4c19f9ada0486922134c4.s3tc.ctex", "res://.godot/imported/fern_02_nor_gl_1k.jpg-2b7a6f34e5d4c19f9ada0486922134c4.etc2.ctex"]
+dest_files=["res://.godot/imported/fern_02_nor_gl_1k.jpg-2b7a6f34e5d4c19f9ada0486922134c4.s3tc.ctex"]
 
 [params]
 
