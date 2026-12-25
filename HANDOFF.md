@@ -1,5 +1,7 @@
 # Handoff
 
+> **2026-12-24, town look:** handed from Claude to Antigravity. State, open faults and next step: `HANDOFF.md` in the gas station work folder (kept outside this repo). This branch only adds `prototype/town/`, a rules test; it is not for merging.
+
 - **Goal:** Ship Captain's Log (Outhouse Airlift) — deadpan-serious FPV drone delivery & In-Law Backyard BBQ arcade sim in Godot 4.4+ with clean WebGL2 + desktop performance and procedural audio.
 - **Done:** (newest first; move older entries to docs/HANDOFF-ARCHIVE.md once this file passes about 20 KB)
   - 2026-12-22: Title first, and four small faults. The web page shows a picture of the title at once (`tools/title_page`, put in by `tools/finish_web_build.py`) and keeps it until `ShaderWarmup` says the game is ready (`whenReady` in `tools/web_loader.js`, 30 s at most). At 25 Mbit/s, one run each: title after 0.4 s, was 24.3 s; Play after about 22 s, was 24.3 s. Retake the pictures with `tools/title_art.gd` then `tools/title_art.py` when the outhouse, trees, light or title layout change. Fixed: Space held from pushing no longer climbs at launch; the free upgrade is saved (`picks_owed`) and offered before the next chapter; Resume ignores the first mouse jump; goal and tip words are laid out again only when they change.
