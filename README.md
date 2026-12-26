@@ -29,6 +29,18 @@
 - **macOS (Apple Silicon & Intel):** Native Universal `.app` bundle with Forward+ / Metal PBR lighting and custom studio `.icns` icon.
 - **iOS (iPhone & iPad):** Native landscape Xcode project with CoreHaptics, touch HUD, and full Bluetooth gamepad support (Backbone, Xbox, DualSense).
 
+<a href="docs/media/gameplay.mp4"><img src="docs/media/gameplay.gif" width="100%" alt="Gameplay clip"></a>
+
+<p align="center"><i>Real gameplay. Tap the clip for the full video.</i></p>
+
+<table>
+<tr>
+<td width="33%"><img src="docs/media/shot-1.jpg" width="100%" alt="The drone carrying toilet paper toward the laundry line"></td>
+<td width="33%"><img src="docs/media/shot-2.jpg" width="100%" alt="The drone lining up on the outhouse"></td>
+<td width="33%"><img src="docs/media/shot-3.jpg" width="100%" alt="The drone above the outhouse roof"></td>
+</tr>
+</table>
+
 ## Features
 
 | System | Details |
