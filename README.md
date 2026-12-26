@@ -35,9 +35,9 @@
 
 <table>
 <tr>
-<td width="33%"><img src="docs/media/shot-1.jpg" width="100%" alt="The drone carrying toilet paper toward the laundry line"></td>
-<td width="33%"><img src="docs/media/shot-2.jpg" width="100%" alt="The drone lining up on the outhouse"></td>
-<td width="33%"><img src="docs/media/shot-3.jpg" width="100%" alt="The drone above the outhouse roof"></td>
+<td width="33%"><img src="docs/media/shot-1.jpg" width="100%" alt="Inside the outhouse with no paper, ready to launch the drone"></td>
+<td width="33%"><img src="docs/media/shot-2.jpg" width="100%" alt="Flying the roll past the laundry line"></td>
+<td width="33%"><img src="docs/media/shot-3.jpg" width="100%" alt="Dropping the roll onto the outhouse"></td>
 </tr>
 </table>
 
