@@ -23,7 +23,7 @@
 > [!TIP]
 > **Play in any browser (desktop or iPhone):** Open [ndabney562.github.io/captains-log](https://ndabney562.github.io/captains-log/) — zero install, WebGL2 graphics, auto-detected dual-thumb touch controls on mobile, and Bluetooth controller support.
 
-**Captain's Log** is a 3D photorealistic FPV drone delivery simulator built in **Godot 4.8**. Pilot a quadcopter across a Pacific Northwest homestead, swoop over the porch supply table to auto-hook urgent payloads on a physics tether, thread the crescent-moon outhouse vent for 2× skill shots, and outrun rising panic across **Career Flight** and **90s Captain's Rush** blitz mode.
+**Captain's Log** is a 3D photorealistic FPV drone delivery simulator built in **Godot 4.8**. Pilot a quadcopter across a Pacific Northwest homestead, swoop over the porch supply table to auto-hook urgent payloads on a physics tether, thread the crescent-moon outhouse vent for 2× skill shots, and outrun rising panic across the five-chapter **Story** mode and the **90-second Captain's Rush** blitz mode.
 
 - **Web (Desktop & Mobile Safari):** Live single-threaded WebGL2 build on GitHub Pages with auto-detected iPhone/Android dual-thumb FPV touch HUD.
 - **macOS (Apple Silicon & Intel):** Native Universal `.app` bundle with Forward+ / Metal PBR lighting and custom studio `.icns` icon.
@@ -59,24 +59,26 @@
 | **Fly** | `W` `A` `S` `D` | Right stick | Left stick |
 | **Boost** | `Shift` | `R2` | Boost |
 | **Drop** | `F` or left click | `A` / Cross | Drop |
-| **Camera / light / night view** | `V` · `L` · `N` | `Y` · `R1` | Pause menu |
-| **In the outhouse** | hold `Space` push · `F` launch · `K` hold the door · `1` `2` answer a text | | Buttons |
+| **Camera / light / night view** | `V` · `L` · `N` | `Y` (camera) · `R1` (light; night view is keyboard `N` or Pause menu) | Pause menu |
+| **In the outhouse** | hold `Space`/`E` push · `F`/`Enter` launch · `K` hold the door · `1`/`2` (or `T`/`Y`) answer a text | Keyboard or touch buttons (no gamepad bindings yet) | On-screen buttons |
 | **Home / pause** | `R` · `Esc` | `B` · `Start` | Pause menu · II |
 
 ## Build & Export
 
-Requires **Godot 4.8** with export templates installed.
+Requires **Godot 4.8** with export templates installed. Active development and automatic GitHub Pages deploys currently run from the default branch (`gemini/initial-scaffold`), as well as `main`.
 
 ```bash
 # WebGL2 (HTML5 — auto-deployed via GitHub Actions on push)
 ./tools/build_web.sh
 
-# macOS Universal .app
+# macOS Universal .app (writes dist/Outhouse Airlift.app)
 ./tools/build_macos.sh
 
-# iOS Xcode project (arm64)
+# iOS Xcode project, arm64 (writes dist/ios/OuthouseAirlift.xcodeproj)
 ./tools/build_ios.sh
 ```
+
+> Note: `./tools/build_macos.sh` and `./tools/build_ios.sh` currently output `dist/Outhouse Airlift.app` and `dist/ios/OuthouseAirlift.xcodeproj` from the project's original working title.
 
 ## Connected Projects
 
