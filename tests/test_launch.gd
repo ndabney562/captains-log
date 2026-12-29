@@ -42,7 +42,7 @@ func _initialize() -> void:
 	# However far it got, a launch starts on the pad.
 	md.drone.global_position = pad + Vector3(20.0, 30.0, -12.0)
 	await wait(5)
-	md.launch_drone_from_throne()
+	_launch(md)
 	await wait(15)
 	check(md.drone.global_position.distance_to(pad) < 1.0, "a launch starts on the pad (%.1f m away)" % md.drone.global_position.distance_to(pad))
 	var before: float = md.drone.global_position.y

@@ -12,9 +12,11 @@ signal excuse_sent(reply: Dictionary)
 signal inlaw_alert(message: String)
 signal text_received()
 signal caught(reason: String)
+signal braced()
 
 const KNOCK_SECONDS := 4.0
 const TEXT_SECONDS := 7.0
+const BRACE_COOLDOWN := 2.2
 
 var is_active: bool = false
 var chapter: Dictionary = StoryChapters.at(0)
@@ -39,6 +41,8 @@ var text: Dictionary = StoryChapters.TEXTS[0]
 
 var _errand_i: int = 0
 var _redline_cd: float = 0.0
+var _brace_cd: float = 0.0
+var _preflight_beat_done: bool = false
 var _surge_timer: float = 5.0
 var _knock_cd: float = 8.5
 var _text_cd: float = 13.0
@@ -79,9 +83,11 @@ func start_chapter(ch_idx: int) -> void:
 	times_seen = 0
 	_errand_i = 0
 	_redline_cd = 0.0
+	_brace_cd = 0.0
+	_preflight_beat_done = false
 	_kick_shake = 0.0
 	_knock_cd = _between(chapter["knock"])
-	_text_cd = _between(chapter["text"])
+	_text_cd = minf(_between(chapter["text"]), 2.2)
 	_surge_timer = float(chapter["surge"])
 	clear_hazards()
 	enter_throne_view()
@@ -159,6 +165,18 @@ func send_reply(i: int) -> void:
 func set_pushing(active: bool) -> void:
 	is_pushing = active and is_active and not waiting_for_supply
 
+func brace() -> bool:
+	if not is_active or is_caught or waiting_for_supply or door_knock_active or _brace_cd > 0.0:
+		return false
+	_brace_cd = BRACE_COOLDOWN
+	strain_pct = maxf(0.0, strain_pct - 26.0)
+	composure_pct = minf(100.0, composure_pct + 4.0)
+	braced.emit()
+	return true
+
+func brace_ready() -> bool:
+	return _brace_cd <= 0.0 and is_active and not waiting_for_supply and not door_knock_active
+
 func _between(span: Vector2) -> float:
 	return randf_range(span.x, span.y)
 
@@ -167,12 +185,18 @@ func _process(delta: float) -> void:
 	if not is_active or is_caught or get_tree().paused:
 		return
 	_redline_cd = maxf(0.0, _redline_cd - delta)
+	_brace_cd = maxf(0.0, _brace_cd - delta)
 	var key_push: bool = Input.is_key_pressed(KEY_SPACE) or Input.is_key_pressed(KEY_E)
 	var pushing_now: bool = (is_pushing or key_push) and not waiting_for_supply and not door_knock_active
 	is_straining = pushing_now
+	var next := errand()
 	if not waiting_for_supply:
 		_step_surge(delta)
 		_step_knock(delta)
+		var before_errand := next.is_empty() or relief_pct < float(next["at"])
+		if not _preflight_beat_done and _errand_i == 0 and relief_pct >= 16.0 and before_errand and not door_knock_active and not text_alert_active:
+			_preflight_beat_done = true
+			_text_cd = 0.0
 		_step_text(delta)
 		if is_caught:
 			return
@@ -180,7 +204,8 @@ func _process(delta: float) -> void:
 
 	if pushing_now:
 		var steady: bool = strain_pct >= 35.0 and strain_pct <= 78.0
-		relief_pct = minf(100.0, relief_pct + float(chapter["relief_rate"]) * (1.48 if steady else 0.95) * delta)
+		var cap := float(next["at"]) if not next.is_empty() else 100.0
+		relief_pct = minf(maxf(relief_pct, cap), relief_pct + float(chapter["relief_rate"]) * (1.48 if steady else 0.95) * delta)
 		strain_pct = minf(100.0, strain_pct + float(chapter["strain_rate"]) * delta)
 		if strain_pct >= 96.0 and _redline_cd <= 0.0:
 			_redline_cd = 1.15
@@ -194,13 +219,12 @@ func _process(delta: float) -> void:
 		strain_pct = maxf(0.0, strain_pct - 50.0 * delta)
 	_shake_camera(delta, pushing_now)
 
-	var next := errand()
-	if not waiting_for_supply and not next.is_empty() and relief_pct >= float(next["at"]):
+	if not waiting_for_supply and not next.is_empty() and relief_pct >= float(next["at"]) and not text_alert_active:
 		relief_pct = float(next["at"])
 		waiting_for_supply = true
 		clear_hazards()
 		crisis_triggered.emit(_errand_i)
-	elif relief_pct >= 100.0 and not waiting_for_supply:
+	elif relief_pct >= 100.0 and not waiting_for_supply and next.is_empty():
 		is_active = false
 		clear_hazards()
 		session_completed.emit()
@@ -242,7 +266,15 @@ func _step_text(delta: float) -> void:
 			if _text_order.is_empty():
 				_text_order = StoryChapters.TEXTS.duplicate()
 				_text_order.shuffle()
+			if chapter["id"] == "brisket" and _errand_i == 0:
+				for idx in range(_text_order.size() - 1, -1, -1):
+					if str(_text_order[idx]["body"]).contains("drone"):
+						_text_order.remove_at(idx)
+				if _text_order.is_empty():
+					_text_order = StoryChapters.TEXTS.duplicate()
+					_text_order.shuffle()
 			text = _text_order.pop_back()
+			_preflight_beat_done = true
 			text_alert_active = true
 			text_alert_timer = TEXT_SECONDS
 			text_received.emit()

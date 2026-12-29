@@ -11,6 +11,7 @@ const CHILI_TABLE := "chili_table"
 const LIST: Array[Dictionary] = [
 	{
 		"id": "brisket", "title": "The brisket", "time": "1:10 pm", "weather": 0, "dave_watches": false,
+		"cause": "Big Dave's 4-lb brisket (1:10 pm) — no regrets, several consequences.",
 		"opening": "Big Dave served me a brisket the size of a car battery and watched me finish it. I have excused myself. I expect to be four minutes.",
 		"strain_rate": 24.0, "relief_rate": 13.0, "surge": 0.0, "tremor": 0.0, "knock": Vector2(12, 16), "text": Vector2(9, 13),
 		"wind": 1.0, "drain": 1.0, "battery": 100.0,
@@ -23,6 +24,7 @@ const LIST: Array[Dictionary] = [
 	},
 	{
 		"id": "sushi", "title": "Uncle Rick's sushi", "time": "1:55 pm", "weather": 0, "dave_watches": true,
+		"cause": "Uncle Rick's bait-cooler sushi (1:55 pm) — it seemed rude to say no.",
 		"opening": "Uncle Rick made sushi. It came out of a cooler that also had bait in it. Big Dave heard something buzzing earlier and is now watching the sky.",
 		"strain_rate": 29.0, "relief_rate": 12.0, "surge": 6.5, "tremor": 0.010, "knock": Vector2(10, 14), "text": Vector2(10, 15),
 		"wind": 1.0, "drain": 1.0, "battery": 100.0,
@@ -36,6 +38,7 @@ const LIST: Array[Dictionary] = [
 	},
 	{
 		"id": "coffee", "title": "Rain, and coffee", "time": "3:05 pm", "weather": 1, "dave_watches": false,
+		"cause": "Sideways rain and camp coffee (3:05 pm) — the only dry roof in the yard.",
 		"opening": "It is raining sideways. Everyone has moved under the porch, except me. I would like one hot coffee, and I would like it level.",
 		"strain_rate": 27.0, "relief_rate": 12.5, "surge": 7.5, "tremor": 0.0, "knock": Vector2(13, 18), "text": Vector2(8, 12),
 		"wind": 2.8, "drain": 1.0, "battery": 100.0,
@@ -49,6 +52,7 @@ const LIST: Array[Dictionary] = [
 	},
 	{
 		"id": "chili", "title": "The chili contest", "time": "4:40 pm", "weather": 0, "dave_watches": true,
+		"cause": "Big Dave's contest chili (4:40 pm) — one spoonful at noon had a long memory.",
 		"opening": "Big Dave's chili goes in front of the judges today. I have tasted it. If the judges taste it, there will be a line for this outhouse. I bought a can on the way here, in case.",
 		"strain_rate": 33.0, "relief_rate": 12.0, "surge": 4.5, "tremor": 0.022, "knock": Vector2(10, 14), "text": Vector2(10, 14),
 		"wind": 1.0, "drain": 1.0, "battery": 100.0,
@@ -63,6 +67,7 @@ const LIST: Array[Dictionary] = [
 	},
 	{
 		"id": "knocking", "title": "Someone's knocking", "time": "8:15 pm", "weather": 2, "dave_watches": true,
+		"cause": "Eight hours of barbecue (8:15 pm) — hiding until the family photo ends.",
 		"opening": "It is dark. I have been here for most of my marriage. The drone is nearly flat, and Mom-in-Law has started counting the people in the family photo.",
 		"strain_rate": 30.0, "relief_rate": 11.5, "surge": 6.0, "tremor": 0.012, "knock": Vector2(5, 8), "text": Vector2(12, 17),
 		"wind": 1.4, "drain": 3.0, "battery": 60.0,
