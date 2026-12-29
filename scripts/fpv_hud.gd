@@ -17,6 +17,7 @@ signal camera_pressed()
 signal door_pressed()
 signal reply_pressed(i: int)
 signal push_changed(down: bool)
+signal brace_pressed()
 signal settings_changed()
 signal sound_moved()
 
@@ -51,6 +52,10 @@ var _pause_btn: Button
 var _start_btn: Button
 var _rush_label: Label
 var _push_btn: Button
+var _brace_btn: Button
+var _action_row: HBoxContainer
+var _cause_box: PanelContainer
+var _cause_label: Label
 var _strain: ProgressBar
 var _strain_mark: Label
 var _why: Label
@@ -214,13 +219,33 @@ func _build_outhouse() -> void:
 	_strain.add_child(steady)
 	mid.add_child(_strain)
 
+	_action_row = HBoxContainer.new()
+	_action_row.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_action_row.add_theme_constant_override("separation", 10)
 	_push_btn = UiLook.gold(_key("Push", "Space"), 22)
 	_push_btn.name = "PushButton"
 	_push_btn.focus_mode = Control.FOCUS_NONE
-	_push_btn.custom_minimum_size = Vector2(190, 56)
+	_push_btn.custom_minimum_size = Vector2(165, 56)
 	_push_btn.button_down.connect(func() -> void: push_changed.emit(true))
 	_push_btn.button_up.connect(func() -> void: push_changed.emit(false))
-	mid.add_child(_push_btn)
+	_action_row.add_child(_push_btn)
+	_brace_btn = UiLook.outlined(_key("Brace", "B"), 20)
+	_brace_btn.name = "BraceButton"
+	_brace_btn.focus_mode = Control.FOCUS_NONE
+	_brace_btn.custom_minimum_size = Vector2(145, 56)
+	_brace_btn.pressed.connect(func() -> void: brace_pressed.emit())
+	_action_row.add_child(_brace_btn)
+	mid.add_child(_action_row)
+
+	_cause_box = PanelContainer.new()
+	_cause_box.add_theme_stylebox_override("panel", UiLook.box(UiLook.DARK, 0, Color.TRANSPARENT, Vector2(14, 9)))
+	_cause_box.position = Vector2(EDGE, 22 if _wide() else 126)
+	_cause_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_cause_box.visible = false
+	_cause_label = UiLook.wrapped("", 16, 222)
+	_cause_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	_cause_box.add_child(_cause_label)
+	_outhouse.add_child(_cause_box)
 
 	_why = UiLook.wrapped("", 21, minf(560, _screen().x - 2 * EDGE))
 	UiLook.shadow(_why)
@@ -314,10 +339,14 @@ func _update_outhouse(s: Dictionary) -> void:
 	_text_box.visible = text
 	_why.visible = waiting
 	_launch_btn.visible = waiting
-	for c: Control in [_strain, _strain_mark, _push_btn]:
+	for c: Control in [_strain, _strain_mark, _action_row]:
 		c.visible = not waiting and not knock
-	if _push_btn.visible == false and _push_btn.button_pressed:
+	if _action_row.visible == false and _push_btn.button_pressed:
 		push_changed.emit(false)
+	_brace_btn.disabled = not bool(s.get("brace_ready", true))
+	var cause := str(s.get("cause", ""))
+	_cause_label.text = cause
+	_cause_box.visible = not text and not cause.is_empty()
 	var strain := float(s.get("strain", 0.0))
 	_strain.value = strain
 	_strain_mark.text = "Let go!" if strain > 80.0 else ("Steady. Right there." if strain >= 35.0 and s.get("pushing", false) else "Hold to push. Stay on the gold.")
@@ -688,4 +717,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event.keycode == KEY_ESCAPE or event.keycode == KEY_P:
 		if page_name == "pause": resume()
 		elif _page == null and _phase in ["outhouse", "flying"]: show_pause()
+		get_viewport().set_input_as_handled()
+	elif event.keycode == KEY_B and _page == null and _phase == "outhouse":
+		brace_pressed.emit()
 		get_viewport().set_input_as_handled()

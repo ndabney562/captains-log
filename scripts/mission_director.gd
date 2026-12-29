@@ -160,6 +160,9 @@ func _ready() -> void:
 		sfx.play_pickup()
 		haptics.pulse_hook())
 	throne.text_received.connect(func() -> void: audio.play_text_chime())
+	throne.braced.connect(func() -> void:
+		haptics.pulse_hook()
+		toast_requested.emit("Deep breath. Hold it together.", false))
 	throne.inlaw_alert.connect(func(msg: String) -> void:
 		_alert_buzz()
 		toast_requested.emit(msg, true))
@@ -201,6 +204,7 @@ func _connect_hud() -> void:
 	hud.door_pressed.connect(throne.kick_door_shut)
 	hud.reply_pressed.connect(throne.send_reply)
 	hud.push_changed.connect(throne.set_pushing)
+	hud.brace_pressed.connect(throne.brace)
 	hud.settings_changed.connect(apply_settings)
 	hud.sound_moved.connect(audio.set_muted.bind(false))
 
@@ -549,6 +553,7 @@ func _emit_state() -> void:
 			"battery": drone.battery_pct, "rush_time": rush_time_left})
 	if phase == "outhouse":
 		state.merge({"relief": throne.relief_pct, "strain": throne.strain_pct, "pushing": throne.is_straining, "waiting": throne.waiting_for_supply,
+			"cause": str(throne.chapter.get("cause", "")), "brace_ready": throne.brace_ready(),
 			"why": throne.errand().get("why", ""), "knock": throne.door_knock_active, "knock_quote": throne.door_knock_quote,
 			"knock_left": throne.door_knock_timer / ThroneRoomController.KNOCK_SECONDS, "text": throne.text_alert_active, "text_from": throne.text["from"],
 			"text_body": throne.text["body"], "text_left": throne.text_alert_timer / ThroneRoomController.TEXT_SECONDS, "replies": throne.text["replies"]})
