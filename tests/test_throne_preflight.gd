@@ -59,6 +59,17 @@ func _initialize() -> void:
 	t._process(0.016)
 	check(not t.text_alert_active, "timed/answered preflight text does not immediately re-trigger")
 
+	t.start_chapter(0)
+	t.is_active = true
+	var won := [false]
+	t.session_completed.connect(func() -> void: won[0] = true)
+	t.set_pushing(true)
+	for step in 500:
+		t._process(0.016)
+		if t.waiting_for_supply:
+			break
+	check(not won[0] and t.relief_pct <= 45.0, "continuous push never skips the first errand or completes the chapter early")
+
 	t.free()
 	print("throne_preflight_tests: ", "PASS" if _failed == 0 else "FAIL (%d)" % _failed)
 	quit(0 if _failed == 0 else 1)

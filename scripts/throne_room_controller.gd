@@ -204,7 +204,8 @@ func _process(delta: float) -> void:
 
 	if pushing_now:
 		var steady: bool = strain_pct >= 35.0 and strain_pct <= 78.0
-		relief_pct = minf(100.0, relief_pct + float(chapter["relief_rate"]) * (1.48 if steady else 0.95) * delta)
+		var cap := float(next["at"]) if not next.is_empty() else 100.0
+		relief_pct = minf(maxf(relief_pct, cap), relief_pct + float(chapter["relief_rate"]) * (1.48 if steady else 0.95) * delta)
 		strain_pct = minf(100.0, strain_pct + float(chapter["strain_rate"]) * delta)
 		if strain_pct >= 96.0 and _redline_cd <= 0.0:
 			_redline_cd = 1.15
@@ -223,7 +224,7 @@ func _process(delta: float) -> void:
 		waiting_for_supply = true
 		clear_hazards()
 		crisis_triggered.emit(_errand_i)
-	elif relief_pct >= 100.0 and not waiting_for_supply:
+	elif relief_pct >= 100.0 and not waiting_for_supply and next.is_empty():
 		is_active = false
 		clear_hazards()
 		session_completed.emit()
