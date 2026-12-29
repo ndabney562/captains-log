@@ -166,7 +166,7 @@ func set_pushing(active: bool) -> void:
 	is_pushing = active and is_active and not waiting_for_supply
 
 func brace() -> bool:
-	if not is_active or is_caught or waiting_for_supply or _brace_cd > 0.0:
+	if not is_active or is_caught or waiting_for_supply or door_knock_active or _brace_cd > 0.0:
 		return false
 	_brace_cd = BRACE_COOLDOWN
 	strain_pct = maxf(0.0, strain_pct - 26.0)
@@ -175,7 +175,7 @@ func brace() -> bool:
 	return true
 
 func brace_ready() -> bool:
-	return _brace_cd <= 0.0 and is_active and not waiting_for_supply
+	return _brace_cd <= 0.0 and is_active and not waiting_for_supply and not door_knock_active
 
 func _between(span: Vector2) -> float:
 	return randf_range(span.x, span.y)
@@ -189,10 +189,12 @@ func _process(delta: float) -> void:
 	var key_push: bool = Input.is_key_pressed(KEY_SPACE) or Input.is_key_pressed(KEY_E)
 	var pushing_now: bool = (is_pushing or key_push) and not waiting_for_supply and not door_knock_active
 	is_straining = pushing_now
+	var next := errand()
 	if not waiting_for_supply:
 		_step_surge(delta)
 		_step_knock(delta)
-		if not _preflight_beat_done and _errand_i == 0 and relief_pct >= 16.0 and not door_knock_active and not text_alert_active:
+		var before_errand := next.is_empty() or relief_pct < float(next["at"])
+		if not _preflight_beat_done and _errand_i == 0 and relief_pct >= 16.0 and before_errand and not door_knock_active and not text_alert_active:
 			_preflight_beat_done = true
 			_text_cd = 0.0
 		_step_text(delta)
@@ -216,8 +218,7 @@ func _process(delta: float) -> void:
 		strain_pct = maxf(0.0, strain_pct - 50.0 * delta)
 	_shake_camera(delta, pushing_now)
 
-	var next := errand()
-	if not waiting_for_supply and not next.is_empty() and relief_pct >= float(next["at"]):
+	if not waiting_for_supply and not next.is_empty() and relief_pct >= float(next["at"]) and not text_alert_active:
 		relief_pct = float(next["at"])
 		waiting_for_supply = true
 		clear_hazards()
@@ -264,7 +265,15 @@ func _step_text(delta: float) -> void:
 			if _text_order.is_empty():
 				_text_order = StoryChapters.TEXTS.duplicate()
 				_text_order.shuffle()
+			if chapter["id"] == "brisket" and _errand_i == 0:
+				for idx in range(_text_order.size() - 1, -1, -1):
+					if str(_text_order[idx]["body"]).contains("drone"):
+						_text_order.remove_at(idx)
+				if _text_order.is_empty():
+					_text_order = StoryChapters.TEXTS.duplicate()
+					_text_order.shuffle()
 			text = _text_order.pop_back()
+			_preflight_beat_done = true
 			text_alert_active = true
 			text_alert_timer = TEXT_SECONDS
 			text_received.emit()

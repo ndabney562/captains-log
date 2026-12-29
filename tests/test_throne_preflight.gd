@@ -35,15 +35,29 @@ func _initialize() -> void:
 	t._process(ThroneRoomController.BRACE_COOLDOWN + 0.05)
 	check(t.brace_ready(), "brace becomes ready again after cooldown")
 
+	t.door_knock_active = true
+	check(not t.brace_ready() and not t.brace(), "brace is unavailable during a door knock")
+	t.door_knock_active = false
+
 	t.start_chapter(0)
 	t.is_active = true
 	t.relief_pct = 20.0
 	t._process(0.016)
 	check(t.text_alert_active, "pushing past 16% relief triggers an early interactive text before the first errand")
+	check(not str(t.text["body"]).contains("drone"), "chapter 1 preflight text does not mention a flying drone")
+	t.relief_pct = 46.0
+	t._process(0.016)
+	check(not t.waiting_for_supply and t.text_alert_active, "errand waits while the preflight text choice is open")
 	var susp_before := t.inlaw_suspicion_pct
 	t.inlaw_suspicion_pct = 20.0
 	t.send_reply(0)
 	check(not t.text_alert_active and t.inlaw_suspicion_pct < 20.0, "answering the early text clears it and lowers suspicion (was %.1f)" % susp_before)
+	t._process(0.016)
+	check(t.waiting_for_supply, "errand triggers once the preflight text is answered")
+	t.on_supply_delivered(false)
+	t.relief_pct = 18.0
+	t._process(0.016)
+	check(not t.text_alert_active, "timed/answered preflight text does not immediately re-trigger")
 
 	t.free()
 	print("throne_preflight_tests: ", "PASS" if _failed == 0 else "FAIL (%d)" % _failed)
