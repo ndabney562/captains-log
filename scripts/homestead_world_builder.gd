@@ -1102,15 +1102,20 @@ func _build_inlaw_bbq_party(wood_mat: StandardMaterial3D) -> void:
 			sp.mesh = spm2; sp.material_override = wood_mat
 			sp.position = Vector3(side_p.x, py + 1.7, side_p.z); bbq.add_child(sp)
 
-	# 4. Three Physics-Knockable Prized Lawn Gnomes
+	# 4. Three Physics-Knockable Prized Lawn Gnomes (flat cylinder collider keeps them standing upright on slopes)
 	var gnome_spots: Array[Vector2] = [Vector2(-3.8, -11.5), Vector2(3.6, -21.5), Vector2(-3.5, -31.5)]
-	for gs: Vector2 in gnome_spots:
+	var gnome_yaws: Array[float] = [0.45, -0.55, 0.35]
+	for gi: int in gnome_spots.size():
+		var gs: Vector2 = gnome_spots[gi]
 		var ggy: float = get_terrain_height(gs.x, gs.y)
 		var grb := RigidBody3D.new()
 		grb.mass = 0.85
+		grb.angular_damp = 2.0
+		grb.sleeping = true
 		grb.position = Vector3(gs.x, ggy + 0.42, gs.y)
+		grb.rotation.y = gnome_yaws[gi]
 		var gcol := CollisionShape3D.new()
-		var gsh := CapsuleShape3D.new(); gsh.radius = 0.22; gsh.height = 0.78
+		var gsh := CylinderShape3D.new(); gsh.radius = 0.21; gsh.height = 0.84
 		gcol.shape = gsh; grb.add_child(gcol)
 		if _spawn_gltf("res://assets/models/bbq_garden_gnome.glb", grb, Vector3(0.0, -0.42, 0.0), 0.0, 1.0) == null:
 			var coat := MeshInstance3D.new()

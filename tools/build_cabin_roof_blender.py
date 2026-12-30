@@ -1,52 +1,20 @@
 """Build Studio Blender 5.3.1 hero homestead_cabin_roof.glb (13.6x2.9x8.6m standing-seam corrugated tin gable roof)."""
 import math
 import os
+import sys
+from pathlib import Path
 import bpy
 import bmesh
 from mathutils import Vector
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import pbr_png_helper as tex
 
 OUT_GLB = "/Users/noahdabney/AI.Stuff/Apps/Outhouse.Airlift/assets/models/homestead_cabin_roof.glb"
 
 
 def clear_scene():
     bpy.ops.wm.read_factory_settings(use_empty=True)
-
-
-def make_pbr_mat(name, base_color, roughness=0.52, metallic=0.72, noise_scale=16.0, bump_strength=0.14):
-    mat = bpy.data.materials.new(name=name)
-    mat.use_nodes = True
-    nt = mat.node_tree
-    nt.nodes.clear()
-
-    out = nt.nodes.new("ShaderNodeOutputMaterial")
-    bsdf = nt.nodes.new("ShaderNodeBsdfPrincipled")
-    bsdf.inputs["Base Color"].default_value = (*base_color, 1.0)
-    bsdf.inputs["Roughness"].default_value = roughness
-    bsdf.inputs["Metallic"].default_value = metallic
-
-    tex_coord = nt.nodes.new("ShaderNodeTexCoord")
-    noise = nt.nodes.new("ShaderNodeTexNoise")
-    noise.inputs["Scale"].default_value = noise_scale
-    noise.inputs["Detail"].default_value = 6.0
-    noise.inputs["Roughness"].default_value = 0.6
-
-    ramp = nt.nodes.new("ShaderNodeValToRGB")
-    ramp.color_ramp.elements[0].position = 0.25
-    ramp.color_ramp.elements[0].color = (base_color[0] * 0.72, base_color[1] * 0.72, base_color[2] * 0.72, 1.0)
-    ramp.color_ramp.elements[1].position = 0.78
-    ramp.color_ramp.elements[1].color = (min(1.0, base_color[0] * 1.15), min(1.0, base_color[1] * 1.15), min(1.0, base_color[2] * 1.15), 1.0)
-
-    bump = nt.nodes.new("ShaderNodeBump")
-    bump.inputs["Strength"].default_value = bump_strength
-    bump.inputs["Distance"].default_value = 0.015
-
-    nt.links.new(tex_coord.outputs["Object"], noise.inputs["Vector"])
-    nt.links.new(noise.outputs["Fac"], ramp.inputs["Fac"])
-    nt.links.new(ramp.outputs["Color"], bsdf.inputs["Base Color"])
-    nt.links.new(noise.outputs["Fac"], bump.inputs["Height"])
-    nt.links.new(bump.outputs["Normal"], bsdf.inputs["Normal"])
-    nt.links.new(bsdf.outputs["BSDF"], out.inputs["Surface"])
-    return mat
 
 
 def add_beam(name, loc, scale, rot=(0.0, 0.0, 0.0), mat=None):
@@ -75,9 +43,9 @@ def main():
     half_y = depth_y * 0.5
     half_z = height_z * 0.5
 
-    tin_mat = make_pbr_mat("GalvanizedTin", (0.34, 0.37, 0.39), roughness=0.46, metallic=0.78, noise_scale=14.0, bump_strength=0.14)
-    ridge_mat = make_pbr_mat("RidgeCapSteel", (0.24, 0.27, 0.29), roughness=0.42, metallic=0.82, noise_scale=20.0, bump_strength=0.10)
-    wood_mat = make_pbr_mat("CedarGableTrim", (0.26, 0.19, 0.13), roughness=0.88, metallic=0.0, noise_scale=12.0, bump_strength=0.20)
+    tin_mat = tex.make_metal_mat("GalvanizedTin", (0.34, 0.37, 0.39), roughness=0.46, metallic=0.78, rust=0.14, seed=461)
+    ridge_mat = tex.make_metal_mat("RidgeCapSteel", (0.24, 0.27, 0.29), roughness=0.42, metallic=0.82, rust=0.10, seed=467)
+    wood_mat = tex.make_wood_mat("CedarGableTrim", (0.26, 0.19, 0.13), roughness=0.88, seed=479)
 
     # 1. Solid triangular gable core (timber framing + gable walls)
     mesh = bpy.data.meshes.new("GableCoreMesh")
@@ -132,6 +100,7 @@ def main():
             for poly in obj.data.polygons:
                 poly.use_smooth = False
 
+    tex.apply_box_uvs_all(scale=0.35)
     os.makedirs(os.path.dirname(OUT_GLB), exist_ok=True)
     bpy.ops.export_scene.gltf(
         filepath=OUT_GLB,
@@ -139,6 +108,7 @@ def main():
         use_selection=False,
         export_apply=True,
         export_materials="EXPORT",
+        export_image_format="AUTO",
         export_yup=True,
     )
     print(f"Exported {OUT_GLB} ({os.path.getsize(OUT_GLB)} bytes)")
