@@ -1,52 +1,20 @@
 """Build Studio Blender 5.3.1 hero homestead_crate.glb (0.56m cube weathered slatted crate with iron corners)."""
 import math
 import os
+import sys
+from pathlib import Path
 import bpy
 import bmesh
 from mathutils import Matrix
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import pbr_png_helper as tex
 
 OUT_GLB = "/Users/noahdabney/AI.Stuff/Apps/Outhouse.Airlift/assets/models/homestead_crate.glb"
 
 
 def clear_scene():
     bpy.ops.wm.read_factory_settings(use_empty=True)
-
-
-def make_pbr_mat(name, base_color, roughness=0.82, metallic=0.0, noise_scale=18.0, bump_strength=0.14):
-    mat = bpy.data.materials.new(name=name)
-    mat.use_nodes = True
-    nt = mat.node_tree
-    nt.nodes.clear()
-
-    out = nt.nodes.new("ShaderNodeOutputMaterial")
-    bsdf = nt.nodes.new("ShaderNodeBsdfPrincipled")
-    bsdf.inputs["Base Color"].default_value = (*base_color, 1.0)
-    bsdf.inputs["Roughness"].default_value = roughness
-    bsdf.inputs["Metallic"].default_value = metallic
-
-    tex_coord = nt.nodes.new("ShaderNodeTexCoord")
-    noise = nt.nodes.new("ShaderNodeTexNoise")
-    noise.inputs["Scale"].default_value = noise_scale
-    noise.inputs["Detail"].default_value = 6.0
-    noise.inputs["Roughness"].default_value = 0.6
-
-    ramp = nt.nodes.new("ShaderNodeValToRGB")
-    ramp.color_ramp.elements[0].position = 0.25
-    ramp.color_ramp.elements[0].color = (base_color[0] * 0.72, base_color[1] * 0.72, base_color[2] * 0.72, 1.0)
-    ramp.color_ramp.elements[1].position = 0.78
-    ramp.color_ramp.elements[1].color = (min(1.0, base_color[0] * 1.15), min(1.0, base_color[1] * 1.15), min(1.0, base_color[2] * 1.15), 1.0)
-
-    bump = nt.nodes.new("ShaderNodeBump")
-    bump.inputs["Strength"].default_value = bump_strength
-    bump.inputs["Distance"].default_value = 0.015
-
-    nt.links.new(tex_coord.outputs["Object"], noise.inputs["Vector"])
-    nt.links.new(noise.outputs["Fac"], ramp.inputs["Fac"])
-    nt.links.new(ramp.outputs["Color"], bsdf.inputs["Base Color"])
-    nt.links.new(noise.outputs["Fac"], bump.inputs["Height"])
-    nt.links.new(bump.outputs["Normal"], bsdf.inputs["Normal"])
-    nt.links.new(bsdf.outputs["BSDF"], out.inputs["Surface"])
-    return mat
 
 
 def add_beveled_box(name, size, loc, rot=(0.0, 0.0, 0.0), mat=None, bevel_w=0.006):
@@ -80,9 +48,9 @@ def add_beveled_box(name, size, loc, rot=(0.0, 0.0, 0.0), mat=None, bevel_w=0.00
 def build_crate():
     clear_scene()
 
-    pine_mat = make_pbr_mat("CrateCedarPlanks", (0.42, 0.27, 0.14), roughness=0.84, metallic=0.0, noise_scale=16.0, bump_strength=0.16)
-    trim_mat = make_pbr_mat("CrateDarkFrame", (0.31, 0.19, 0.09), roughness=0.86, metallic=0.0, noise_scale=20.0, bump_strength=0.18)
-    iron_mat = make_pbr_mat("CrateIronBrackets", (0.12, 0.13, 0.15), roughness=0.42, metallic=0.84, noise_scale=28.0, bump_strength=0.08)
+    pine_mat = tex.make_wood_mat("CrateCedarPlanks", (0.42, 0.27, 0.14), roughness=0.86, seed=401)
+    trim_mat = tex.make_wood_mat("CrateDarkFrame", (0.28, 0.17, 0.09), roughness=0.88, seed=409)
+    iron_mat = tex.make_metal_mat("CrateIronBrackets", (0.14, 0.15, 0.16), roughness=0.48, metallic=0.84, rust=0.18, seed=419)
 
     # 0.56m x 0.56m x 0.56m outer footprint (matches RigidBody3D BoxShape3D exactly)
     S = 0.56
@@ -173,6 +141,7 @@ def build_crate():
                     bevel_w=0.004,
                 )
 
+    tex.apply_box_uvs_all(scale=1.6)
     os.makedirs(os.path.dirname(OUT_GLB), exist_ok=True)
     bpy.ops.export_scene.gltf(
         filepath=OUT_GLB,
@@ -181,6 +150,7 @@ def build_crate():
         export_apply=True,
         export_yup=True,
         export_materials="EXPORT",
+        export_image_format="AUTO",
     )
     print(f"EXPORTED: {OUT_GLB} ({os.path.getsize(OUT_GLB)} bytes)")
 
