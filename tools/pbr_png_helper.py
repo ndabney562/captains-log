@@ -224,26 +224,30 @@ def make_ceramic_mat(name: str, base_color, size: int = 256, roughness: float = 
 
 
 def add_box_uvs(obj, scale: float = 1.0):
-    """Assign clean world-proportion triplanar box UVs to a mesh object."""
+    """Assign clean world-proportion triplanar box UVs to a mesh object (overwriting primitive default UVs)."""
     me = obj.data
     if not me.uv_layers:
         me.uv_layers.new(name="UVMap")
     uv_layer = me.uv_layers.active.data
+    sx, sy, sz = abs(obj.scale.x), abs(obj.scale.y), abs(obj.scale.z)
     for poly in me.polygons:
         n = poly.normal
         ax, ay, az = abs(n.x), abs(n.y), abs(n.z)
         for li in poly.loop_indices:
             co = me.vertices[me.loops[li].vertex_index].co
+            x, y, z = co.x * sx, co.y * sy, co.z * sz
             if az >= ax and az >= ay:
-                u, v = co.x * scale, co.y * scale
+                u, v = x * scale, y * scale
             elif ax >= ay and ax >= az:
-                u, v = co.y * scale, co.z * scale
+                u, v = y * scale, z * scale
             else:
-                u, v = co.x * scale, co.z * scale
+                u, v = x * scale, z * scale
             uv_layer[li].uv = (u, v)
 
 
-def apply_box_uvs_all(scale: float = 1.0):
+def apply_box_uvs_all(scale: float = 1.0, skip_names=()):
+    """Apply world-proportion box UVs to all mesh objects in the scene (overwriting Blender's default [0,1] primitive UVs)."""
+    skip = set(skip_names)
     for obj in bpy.data.objects:
-        if obj.type == "MESH" and not obj.data.uv_layers:
+        if obj.type == "MESH" and obj.name not in skip:
             add_box_uvs(obj, scale=scale)

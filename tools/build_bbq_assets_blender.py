@@ -258,8 +258,8 @@ def build_bbq_cooler():
     export_glb("bbq_cooler.glb")
 
 
-def _loft_gnome_part(name, stations, segs, mat, cap_ends=True):
-    """Loft a smooth sculpted organic mesh from (center_vec, rx, ry) stations with cylindrical UVs."""
+def _loft_gnome_part(name, stations, segs, mat, cap_ends=True, orient_to_path=False):
+    """Loft a smooth sculpted organic mesh from (center_vec, rx, ry) stations with outward normals and cylindrical UVs."""
     mesh = bpy.data.meshes.new(name)
     obj = bpy.data.objects.new(name, mesh)
     bpy.context.collection.objects.link(obj)
@@ -267,12 +267,33 @@ def _loft_gnome_part(name, stations, segs, mat, cap_ends=True):
     uv_layer = bm.loops.layers.uv.new("UVMap")
     rings = []
     n_st = len(stations)
+    prev_u = None
     for si, (c, rx, ry) in enumerate(stations):
         v_uv = si / max(1, n_st - 1)
+        if orient_to_path and n_st >= 2:
+            if si == 0:
+                tang = stations[1][0] - stations[0][0]
+            elif si == n_st - 1:
+                tang = stations[-1][0] - stations[-2][0]
+            else:
+                tang = stations[si + 1][0] - stations[si - 1][0]
+            if tang.length < 1e-6:
+                tang = Vector((0.0, 0.0, 1.0))
+            else:
+                tang = tang.normalized()
+            ref = Vector((0.0, 1.0, 0.0)) if abs(tang.dot(Vector((0.0, 1.0, 0.0)))) < 0.9 else Vector((0.0, 0.0, 1.0))
+            u_axis = ref.cross(tang).normalized()
+            if prev_u is not None and u_axis.dot(prev_u) < 0.0:
+                u_axis = -u_axis
+            v_axis = tang.cross(u_axis).normalized()
+            prev_u = u_axis
+        else:
+            u_axis = Vector((1.0, 0.0, 0.0))
+            v_axis = Vector((0.0, 1.0, 0.0))
         ring = []
         for s in range(segs):
             a = (s / segs) * math.tau
-            ring.append(bm.verts.new(Vector((c.x + math.cos(a) * rx, c.y + math.sin(a) * ry, c.z))))
+            ring.append(bm.verts.new(c + u_axis * (math.cos(a) * rx) + v_axis * (math.sin(a) * ry)))
         rings.append((ring, v_uv))
     for si in range(n_st - 1):
         r0, v0 = rings[si]
@@ -289,6 +310,7 @@ def _loft_gnome_part(name, stations, segs, mat, cap_ends=True):
             f = bm.faces.new(list(reversed(ring)) if rev else ring)
             for loop in f.loops:
                 loop[uv_layer].uv = (0.5, v_uv)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
     bm.to_mesh(mesh)
     bm.free()
     obj.data.materials.append(mat)
@@ -380,6 +402,7 @@ def build_bbq_garden_gnome():
         ],
         segs=12,
         mat=tunic_coat,
+        orient_to_path=True,
     )
     bpy.ops.mesh.primitive_uv_sphere_add(segments=12, ring_count=8, radius=0.042, location=(-0.165, -0.115, 0.305))
     hand_l = bpy.context.active_object
@@ -397,6 +420,7 @@ def build_bbq_garden_gnome():
         ],
         segs=12,
         mat=tunic_coat,
+        orient_to_path=True,
     )
     bpy.ops.mesh.primitive_uv_sphere_add(segments=12, ring_count=8, radius=0.042, location=(0.185, -0.175, 0.370))
     hand_r = bpy.context.active_object
@@ -449,6 +473,7 @@ def build_bbq_garden_gnome():
             ],
             segs=8,
             mat=beard_mat,
+            orient_to_path=True,
         )
         bpy.ops.mesh.primitive_uv_sphere_add(segments=10, ring_count=8, radius=0.028, location=(sx * 0.124, -0.01, 0.575))
         ear = bpy.context.active_object
@@ -482,6 +507,7 @@ def build_bbq_garden_gnome():
             ],
             segs=10,
             mat=beard_mat,
+            orient_to_path=True,
         )
 
     # 7. Organic slouching pointed red felt/ceramic cap (curved tip + rolled brim)

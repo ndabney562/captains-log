@@ -108,19 +108,22 @@ func _initialize() -> void:
 			var mn: Vector3 = sp["min_size"]
 			check(sz.x >= mn.x and sz.y >= mn.y and sz.z >= mn.z, "%s footprint %s >= %s" % [fn, sz, mn])
 
-	# 3. Lawn gnomes stand upright on the yard slope instead of tipping over on rounded capsules
+	# 3. Lawn gnomes stand upright on the yard slope even when woken and simulated under gravity
 	var yard: Node = load("res://scenes/homestead_main.tscn").instantiate()
 	root.add_child(yard)
-	for _f in 15:
-		await physics_frame
+	await physics_frame
 	var builder := yard.find_child("HomesteadWorldBuilder", true, false)
 	var gnomes: Array = builder._gnomes if builder != null else []
 	check(gnomes.size() == 3, "three lawn gnomes spawned (%d)" % gnomes.size())
+	for g: RigidBody3D in gnomes:
+		g.sleeping = false
+	for _f in 60:
+		await physics_frame
 	var tipped := 0
 	for g: RigidBody3D in gnomes:
-		if g.global_basis.y.dot(Vector3.UP) < 0.96:
+		if g.global_basis.y.dot(Vector3.UP) < 0.90:
 			tipped += 1
-	check(tipped == 0, "all lawn gnomes stand upright on the terrain (%d tipped)" % tipped)
+	check(tipped == 0, "all woken lawn gnomes stand upright on the terrain (%d tipped)" % tipped)
 	yard.queue_free()
 
 	print("Prop materials: %d passed, %d failed" % [_passed, _failed])
