@@ -60,10 +60,13 @@ func _initialize() -> void:
 	create_timer(30.0, true).timeout.connect(quit.bind(1))
 	await process_frame
 
-	# 1. Every hero GLB must have real baseColorFactor or baseColorTexture on every material
+	# 1. Every hero GLB must have real baseColorFactor or baseColorTexture on every material,
+	#    and every embedded image must be image/png (Godot 4.8 cannot decode Blender 5.3 color JPEGs).
 	var dir := DirAccess.open("res://assets/models")
 	check(dir != null, "assets/models directory opens")
 	var white_bugs := PackedStringArray()
+	var non_png_imgs := PackedStringArray()
+	var glb_tex_counts := {}
 	var glb_count := 0
 	if dir != null:
 		dir.list_dir_begin()
@@ -75,55 +78,71 @@ func _initialize() -> void:
 				if g.is_empty():
 					white_bugs.append(fn + "(bad-json)")
 				else:
+					var expected_tex := 0
 					for m: Variant in g.get("materials", []):
 						if m is Dictionary:
 							var pbr: Dictionary = m.get("pbrMetallicRoughness", {})
 							if not pbr.has("baseColorFactor") and not pbr.has("baseColorTexture"):
 								white_bugs.append("%s:%s" % [fn, str(m.get("name", "?"))])
+							if pbr.has("baseColorTexture"):
+								expected_tex += 1
+					glb_tex_counts[fn] = expected_tex
+					for img: Variant in g.get("images", []):
+						if img is Dictionary and str(img.get("mimeType", "")) != "image/png":
+							non_png_imgs.append("%s:%s" % [fn, str(img.get("mimeType", "?"))])
 			fn = dir.get_next()
 		dir.list_dir_end()
 	check(glb_count >= 20, "audited all %d hero GLBs" % glb_count)
 	check(white_bugs.is_empty(), "zero hero GLB materials missing color (%s)" % ", ".join(white_bugs))
+	check(non_png_imgs.is_empty(), "all embedded GLB images are image/png (%s)" % ", ".join(non_png_imgs))
 
-	# 2. Upgraded props: triangle budgets, textured PNG materials, and expected footprints
+	# 2. Upgraded props: triangle budgets, exact textured PNG material count, and expected footprints
 	var specs := {
-		"homestead_clothesline.glb": {"max_tris": 18000, "min_tex": 8, "min_size": Vector3(15.0, 3.4, 0.5)},
-		"bbq_garden_gnome.glb": {"max_tris": 12000, "min_tex": 5, "min_size": Vector3(0.35, 0.85, 0.35)},
-		"valley_hawk_body.glb": {"max_tris": 5000, "min_tex": 2, "min_size": Vector3(0.25, 0.15, 0.85)},
-		"valley_hawk_wing_l.glb": {"max_tris": 3000, "min_tex": 1, "min_size": Vector3(0.90, 0.05, 0.30)},
-		"valley_hawk_wing_r.glb": {"max_tris": 3000, "min_tex": 1, "min_size": Vector3(0.90, 0.05, 0.30)},
-		"homestead_crate.glb": {"max_tris": 6000, "min_tex": 3, "min_size": Vector3(0.50, 0.50, 0.50)},
-		"bbq_string_light_post.glb": {"max_tris": 4000, "min_tex": 3, "min_size": Vector3(0.20, 3.30, 0.15)},
-		"homestead_cabin_roof.glb": {"max_tris": 8000, "min_tex": 3, "min_size": Vector3(13.0, 2.8, 8.0)},
-		"homestead_chimney.glb": {"max_tris": 12000, "min_tex": 7, "min_size": Vector3(0.85, 2.2, 0.85)},
+		"homestead_clothesline.glb": {"max_tris": 18000, "min_size": Vector3(15.0, 3.4, 0.5)},
+		"bbq_garden_gnome.glb": {"max_tris": 12000, "min_size": Vector3(0.35, 0.85, 0.35)},
+		"valley_hawk_body.glb": {"max_tris": 5000, "min_size": Vector3(0.25, 0.15, 0.85)},
+		"valley_hawk_wing_l.glb": {"max_tris": 3000, "min_size": Vector3(0.90, 0.05, 0.30)},
+		"valley_hawk_wing_r.glb": {"max_tris": 3000, "min_size": Vector3(0.90, 0.05, 0.30)},
+		"homestead_crate.glb": {"max_tris": 6000, "min_size": Vector3(0.50, 0.50, 0.50)},
+		"bbq_string_light_post.glb": {"max_tris": 4000, "min_size": Vector3(0.20, 3.30, 0.15)},
+		"homestead_cabin_roof.glb": {"max_tris": 8000, "min_size": Vector3(13.0, 2.8, 8.0)},
+		"homestead_chimney.glb": {"max_tris": 12000, "min_size": Vector3(0.85, 2.2, 0.85)},
 	}
 	for fn: String in specs:
 		var s := _scene_stats("res://assets/models/" + fn)
 		var sp: Dictionary = specs[fn]
+		var expected_tex: int = int(glb_tex_counts.get(fn, 0))
 		check(s.get("ok", false), "%s loads in Godot" % fn)
 		if s.get("ok", false):
 			check(s["tris"] > 0 and s["tris"] <= sp["max_tris"], "%s: %d tris (budget %d)" % [fn, s["tris"], sp["max_tris"]])
-			check(s["tex_mats"] >= sp["min_tex"] and s["bad_tex"] == 0, "%s: %d valid textured materials (%d broken)" % [fn, s["tex_mats"], s["bad_tex"]])
+			check(expected_tex > 0 and s["tex_mats"] == expected_tex and s["bad_tex"] == 0,
+				"%s: %d/%d textured materials decoded (%d broken)" % [fn, s["tex_mats"], expected_tex, s["bad_tex"]])
 			var sz: Vector3 = s["box"]
 			var mn: Vector3 = sp["min_size"]
 			check(sz.x >= mn.x and sz.y >= mn.y and sz.z >= mn.z, "%s footprint %s >= %s" % [fn, sz, mn])
 
-	# 3. Lawn gnomes stand upright on the yard slope even when woken and simulated under gravity
+	# 3. Lawn gnomes stand upright on the yard slope (and do not fall through terrain) even when woken
 	var yard: Node = load("res://scenes/homestead_main.tscn").instantiate()
 	root.add_child(yard)
 	await physics_frame
 	var builder := yard.find_child("HomesteadWorldBuilder", true, false)
 	var gnomes: Array = builder._gnomes if builder != null else []
 	check(gnomes.size() == 3, "three lawn gnomes spawned (%d)" % gnomes.size())
+	var spawn_pos: Array[Vector3] = []
 	for g: RigidBody3D in gnomes:
+		spawn_pos.append(g.global_position)
 		g.sleeping = false
 	for _f in 60:
 		await physics_frame
 	var tipped := 0
-	for g: RigidBody3D in gnomes:
+	var drifted := 0
+	for i: int in gnomes.size():
+		var g: RigidBody3D = gnomes[i]
 		if g.global_basis.y.dot(Vector3.UP) < 0.90:
 			tipped += 1
-	check(tipped == 0, "all woken lawn gnomes stand upright on the terrain (%d tipped)" % tipped)
+		if g.global_position.distance_to(spawn_pos[i]) > 0.35:
+			drifted += 1
+	check(tipped == 0 and drifted == 0, "all woken lawn gnomes stand upright in place (%d tipped, %d drifted)" % [tipped, drifted])
 	yard.queue_free()
 
 	print("Prop materials: %d passed, %d failed" % [_passed, _failed])
