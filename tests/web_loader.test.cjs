@@ -72,3 +72,25 @@ test('the title picture never stays for good', async () => {
 	await settle(); assert.equal(shown, 1);
 	w.captainsLogReady(); assert.equal(shown, 1);
 });
+
+test('pointer lock rejection is caught cleanly without unhandled errors', async () => {
+	const proto = { requestPointerLock: () => Promise.reject(new Error('not valid for pointer lock')) };
+	assert.equal(load().guardPointerLock(proto), true);
+	await proto.requestPointerLock();
+	assert.equal(load().guardPointerLock(proto), true);
+	await proto.requestPointerLock();
+});
+
+test('pointer lock synchronous throw and missing method are handled safely', () => {
+	const proto = { requestPointerLock: () => { throw new Error('blocked'); } };
+	assert.equal(load().guardPointerLock(proto), true);
+	assert.equal(proto.requestPointerLock(), undefined);
+	assert.equal(load().guardPointerLock(null), false);
+	assert.equal(load().guardPointerLock({}), false);
+});
+
+test('pointer lock resolved value passes through untouched', async () => {
+	const proto = { requestPointerLock: () => Promise.resolve('locked') };
+	assert.equal(load().guardPointerLock(proto), true);
+	assert.equal(await proto.requestPointerLock(), 'locked');
+});

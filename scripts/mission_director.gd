@@ -388,7 +388,14 @@ func start_rush() -> void:
 	toast_requested.emit("Deliveries add 8 seconds. Through the moon adds 14.", false)
 
 func _pick_next_request() -> void:
-	current_req = items[0] if deliveries == 0 else items[randi() % 5]
+	if deliveries == 0:
+		current_req = items[0]
+	else:
+		var pool: Array[PayloadItem] = []
+		for idx: int in mini(5, items.size()):
+			if items[idx] != current_req:
+				pool.append(items[idx])
+		current_req = pool[randi() % pool.size()] if not pool.is_empty() else items[randi() % mini(5, items.size())]
 	panic_pct = 8.0
 	_panic_stage = 0
 	_say(REQUEST_QUOTES[current_req.item_id])

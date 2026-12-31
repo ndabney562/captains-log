@@ -65,6 +65,32 @@ function whenReady(page, show, wait = 30000) {
 	}
 }
 
+// Browsers reject requestPointerLock() when the window is unfocused or without a user gesture,
+// which otherwise surfaces as an unhandled pageerror. Catch rejections cleanly.
+function guardPointerLock(proto) {
+	if (!proto || typeof proto.requestPointerLock !== 'function') {
+		return false;
+	}
+	const orig = proto.requestPointerLock;
+	if (orig._captainsLogGuarded) {
+		return true;
+	}
+	const wrapped = function (...args) {
+		try {
+			const res = orig.apply(this, args);
+			if (res && typeof res.catch === 'function') {
+				return res.catch(() => {});
+			}
+			return res;
+		} catch (e) {
+			return undefined;
+		}
+	};
+	wrapped._captainsLogGuarded = true;
+	proto.requestPointerLock = wrapped;
+	return true;
+}
+
 if (typeof module !== 'undefined') {
-	module.exports = { pickPack, configure, keepingFetch, whenReady };
+	module.exports = { pickPack, configure, keepingFetch, whenReady, guardPointerLock };
 }

@@ -12,6 +12,7 @@ HIDE = "setStatusMode('hidden');"
 START = "const engine = new Engine(GODOT_CONFIG);"
 LOADER = """__CODE__
 const GAME_FILES = __FILES__;
+guardPointerLock(typeof Element !== 'undefined' ? Element.prototype : null);
 configure(GODOT_CONFIG, pickPack(document.createElement('canvas').getContext('webgl2')), GAME_FILES);
 window.fetch = keepingFetch(window.fetch.bind(window), window.caches, GAME_FILES);
 """
