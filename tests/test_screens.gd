@@ -13,23 +13,44 @@ func shown(root_node: Node) -> Array[Control]:
 	var out: Array[Control] = []
 	for c: Control in root_node.find_children("*", "Control", true, false):
 		if not c.is_visible_in_tree() or c.is_queued_for_deletion(): continue
+		if c is ScrollBar: continue
 		if c is Label and c.text.strip_edges() == "": continue
 		if c is BaseButton or c is Label or c is RichTextLabel or c is Range: out.append(c)
 	return out
+
+func _enclosing_scroll(c: Control) -> ScrollContainer:
+	var p := c.get_parent()
+	while p != null:
+		if p is ScrollContainer:
+			return p as ScrollContainer
+		p = p.get_parent()
+	return null
 
 func look(where: String, root_node: Node, screen: Vector2) -> void:
 	var off := PackedStringArray()
 	var small := PackedStringArray()
 	var over := PackedStringArray()
 	var all := shown(root_node)
+	for sc: Control in root_node.find_children("*", "ScrollContainer", true, false):
+		if sc.is_visible_in_tree() and not sc.is_queued_for_deletion():
+			var sr := sc.get_global_rect()
+			if not Rect2(Vector2.ZERO, screen).grow(0.6).encloses(sr):
+				off.append("ScrollContainer %s" % sr)
 	for c in all:
 		var r := c.get_global_rect()
+		var sc := _enclosing_scroll(c)
 		var tag := "%s '%s' %s" % [c.get_class(), str(c.get("text")).left(20), r]
-		if not Rect2(Vector2.ZERO, screen).grow(0.6).encloses(r): off.append(tag)
+		if sc == null and not Rect2(Vector2.ZERO, screen).grow(0.6).encloses(r): off.append(tag)
 		if (c is BaseButton or c is Slider) and (r.size.x < 43.9 or r.size.y < 43.9): small.append(tag)
+		var cr := r.intersection(sc.get_global_rect()) if sc != null else r
+		if cr.size.x <= 1.0 or cr.size.y <= 1.0: continue
 		for d in all:
-			if c.get_index() == d.get_index() and c == d or c.is_ancestor_of(d) or d.is_ancestor_of(c): continue
-			if c.get_instance_id() < d.get_instance_id() and r.grow(-1).intersects(d.get_global_rect().grow(-1)): over.append("%s + %s" % [tag, str(d.get("text")).left(20)])
+			if c == d or c.is_ancestor_of(d) or d.is_ancestor_of(c): continue
+			var dsc := _enclosing_scroll(d)
+			var dr := d.get_global_rect()
+			var dcr := dr.intersection(dsc.get_global_rect()) if dsc != null else dr
+			if dcr.size.x <= 1.0 or dcr.size.y <= 1.0: continue
+			if c.get_instance_id() < d.get_instance_id() and cr.grow(-1).intersects(dcr.grow(-1)): over.append("%s + %s" % [tag, str(d.get("text")).left(20)])
 	check(off.is_empty() and small.is_empty() and over.is_empty(), "%s %s" % [where, "" if off.is_empty() and small.is_empty() and over.is_empty() else "off: %s small: %s over: %s" % [off, small, over]])
 
 func _initialize() -> void:
@@ -97,6 +118,20 @@ func _initialize() -> void:
 			look("%s text from %s" % [size, t["from"]], root, screen)
 		hud.free()
 		touch_hud.free()
+		await process_frame
+	for small_size: Vector2i in [Vector2i(480, 420), Vector2i(390, 420)]:
+		root.size = small_size
+		var shud: FPVHud = load("res://scenes/fpv_hud.tscn").instantiate()
+		shud.upgrades = up
+		root.add_child(shud)
+		shud.touch = true
+		shud._refit()
+		await process_frame
+		await process_frame
+		shud.show_chapters(4)
+		for f in 3: await process_frame
+		look("%s chapters" % small_size, root, root.get_visible_rect().size)
+		shud.free()
 		await process_frame
 	up.free()
 	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_screens.cfg"))

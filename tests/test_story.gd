@@ -35,6 +35,12 @@ func _initialize() -> void:
 	for ch_idx in [5, 6, 7]:
 		check(StoryChapters.caught_line("late", ch_idx) != StoryChapters.caught_line("dignity", ch_idx), "chapter %d has its own late caught line" % (ch_idx + 1))
 	check(StoryChapters.TEXTS.size() >= 10, "at least 10 family text dilemmas are registered")
+	var ch0_texts := StoryChapters.texts_for_chapter(0)
+	var ch0_leaked := false
+	for t in ch0_texts:
+		if int(t.get("min_chapter", 0)) > 0 or str(t.get("body", "")).contains("mortar"):
+			ch0_leaked = true
+	check(not ch0_leaked and ch0_texts.size() >= 4, "chapter 1 text pool gates later-chapter texts (no fireworks spoilers)")
 	check(StoryChapters.KNOCKS["dave"].size() >= 8 and StoryChapters.BIG_DAVE_BARKS.size() == 3, "Big Dave knocks and barks are populated")
 	var all_ids: Array = []
 	for ch in StoryChapters.LIST:

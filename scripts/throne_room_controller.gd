@@ -20,6 +20,7 @@ const BRACE_COOLDOWN := 2.2
 
 var is_active: bool = false
 var chapter: Dictionary = StoryChapters.at(0)
+var _chapter_idx: int = 0
 var relief_pct: float = 0.0
 var strain_pct: float = 0.0
 var composure_pct: float = 100.0
@@ -74,6 +75,8 @@ func _build_interior_set() -> void:
 
 func start_chapter(ch_idx: int) -> void:
 	chapter = StoryChapters.at(ch_idx)
+	_chapter_idx = clampi(ch_idx, 0, StoryChapters.count() - 1)
+	_text_order.clear()
 	relief_pct = 0.0
 	strain_pct = 0.0
 	composure_pct = 100.0
@@ -264,14 +267,14 @@ func _step_text(delta: float) -> void:
 		_text_cd -= delta
 		if _text_cd <= 0.0 and not door_knock_active:
 			if _text_order.is_empty():
-				_text_order = StoryChapters.TEXTS.duplicate()
+				_text_order = StoryChapters.texts_for_chapter(_chapter_idx)
 				_text_order.shuffle()
 			if chapter["id"] == "brisket" and _errand_i == 0:
 				for idx in range(_text_order.size() - 1, -1, -1):
 					if str(_text_order[idx]["body"]).contains("drone"):
 						_text_order.remove_at(idx)
 				if _text_order.is_empty():
-					_text_order = StoryChapters.TEXTS.duplicate()
+					_text_order = StoryChapters.texts_for_chapter(_chapter_idx)
 					_text_order.shuffle()
 			text = _text_order.pop_back()
 			_preflight_beat_done = true

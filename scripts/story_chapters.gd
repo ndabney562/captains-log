@@ -173,22 +173,22 @@ const TEXTS: Array[Dictionary] = [
 	{"from": "Big Dave", "body": "Don't tell me my cooking got to you, city boy.", "replies": [
 		{"say": "Best I ever had", "later": "Big Dave is packing me a cooler of leftovers. It has my name on it."},
 		{"say": "Just stretching my legs", "later": "Big Dave has signed me up for the sack race, since I like my legs so much."}]},
-	{"from": "Mom-in-Law", "body": "Did you try Rick's campfire glaze? He made it special for you.", "replies": [ # DRAFT
+	{"from": "Mom-in-Law", "min_chapter": 5, "body": "Did you try Rick's campfire glaze? He made it special for you.", "replies": [ # DRAFT
 		{"say": "Saving it for home", "later": "Uncle Rick has put a pint of warm glaze in my coat pocket."}, # DRAFT
 		{"say": "Already had two", "later": "Uncle Rick is making a fresh batch just for me."}]}, # DRAFT
-	{"from": "Brother-in-Law", "body": "bro dad is staring at the sky with tongs again", "replies": [ # DRAFT
+	{"from": "Brother-in-Law", "min_chapter": 1, "body": "bro dad is staring at the sky with tongs again", "replies": [ # DRAFT
 		{"say": "Tell him it's a hawk", "later": "Big Dave is now trying to feed brisket to a hawk that does not exist."}, # DRAFT
 		{"say": "Distract him with ribs", "later": "Brother-in-Law ate the distraction ribs himself."}]}, # DRAFT
-	{"from": "Big Dave", "body": "You missed the first mortar. You still on a work call?", "replies": [ # DRAFT
+	{"from": "Big Dave", "min_chapter": 6, "body": "You missed the first mortar. You still on a work call?", "replies": [ # DRAFT
 		{"say": "Big client in Tokyo", "later": "Big Dave is telling the neighbors I run a tuna syndicate in Tokyo."}, # DRAFT
 		{"say": "Just checking my fantasy team", "later": "Big Dave wants to trade me his backup kicker through the door."}]}, # DRAFT
-	{"from": "Uncle Rick", "body": "I think I saw your bird carrying a coffee mug.", "replies": [ # DRAFT
+	{"from": "Uncle Rick", "min_chapter": 2, "body": "I think I saw your bird carrying a coffee mug.", "replies": [ # DRAFT
 		{"say": "Smart breed", "later": "Uncle Rick has started a bird-watching group chat with the whole block."}, # DRAFT
 		{"say": "That's the neighbor's owl", "later": "Uncle Rick is knocking on the neighbor's door to ask about their owl."}]}, # DRAFT
-	{"from": "Mom-in-Law", "body": "We're packing leftovers! How many tubs of chili do you want?", "replies": [ # DRAFT
+	{"from": "Mom-in-Law", "min_chapter": 7, "body": "We're packing leftovers! How many tubs of chili do you want?", "replies": [ # DRAFT
 		{"say": "Just the store-bought one", "later": "Mom-in-Law paused for forty seconds and replied with a single question mark."}, # DRAFT
 		{"say": "Surprise me", "later": "There are four gallons of chili taped shut in my back seat."}]}, # DRAFT
-	{"from": "Big Dave", "body": "Rain's back. Porch light's staying on till you make it out, sport.", "replies": [ # DRAFT
+	{"from": "Big Dave", "min_chapter": 7, "body": "Rain's back. Porch light's staying on till you make it out, sport.", "replies": [ # DRAFT
 		{"say": "Be right there, Dave", "later": "Big Dave set up a lawn chair facing the outhouse so I wouldn't get lost."}, # DRAFT
 		{"say": "Go ahead without me", "later": "Big Dave brought a second umbrella for the outhouse door."}]}, # DRAFT
 ]
@@ -233,6 +233,21 @@ static func clock(seconds: float) -> String:
 	var s := int(seconds)
 	@warning_ignore("integer_division")
 	return "%d:%02d" % [s / 60, s % 60]
+
+
+static func achievement_by_id(ach_id: String) -> Dictionary:
+	for a in ACHIEVEMENTS:
+		if str(a.get("id", "")) == ach_id:
+			return a
+	return {}
+
+
+static func texts_for_chapter(ch_idx: int) -> Array[Dictionary]:
+	var pool: Array[Dictionary] = []
+	for t in TEXTS:
+		if int(t.get("min_chapter", 0)) <= ch_idx:
+			pool.append(t)
+	return pool
 
 
 static func evaluate_achievements(stats: Dictionary) -> Array[String]:

@@ -63,6 +63,9 @@ var master_vol: float = 0.85
 ## Chapters finished in a row from the first; the next one is open.
 var chapters_done: int = 0
 var grades: Dictionary = {}
+var achievements: Dictionary = {}
+var won_chapter_ids: Array[String] = []
+var texts_answered: int = 0
 ## Free upgrades earned by finishing chapters and not chosen yet.
 var picks_owed: int = 0
 ## What the last excuse you texted turned into, for the next log page.
@@ -78,7 +81,22 @@ func finish_chapter(i: int, grade: String) -> void:
 	chapters_done = maxi(chapters_done, i + 1)
 	if not grades.has(i) or grade < str(grades[i]):  # "A" sorts before "B"
 		grades[i] = grade
+	var ch_id := str(StoryChapters.at(i).get("id", ""))
+	if not ch_id.is_empty() and not won_chapter_ids.has(ch_id):
+		won_chapter_ids.append(ch_id)
 	save_stats()
+
+
+func record_achievements(stats: Dictionary) -> Array[String]:
+	var earned := StoryChapters.evaluate_achievements(stats)
+	var newly_unlocked: Array[String] = []
+	for ach_id in earned:
+		if not bool(achievements.get(ach_id, false)):
+			achievements[ach_id] = true
+			newly_unlocked.append(ach_id)
+	if not newly_unlocked.is_empty():
+		save_stats()
+	return newly_unlocked
 
 ## Picked between chapters, free of charge.
 func grant(index: int) -> bool:
@@ -145,6 +163,9 @@ func save_stats() -> void:
 	cfg.set_value("settings", "master_vol", master_vol)
 	cfg.set_value("story", "chapters_done", chapters_done)
 	cfg.set_value("story", "grades", grades)
+	cfg.set_value("story", "achievements", achievements)
+	cfg.set_value("story", "won_chapter_ids", won_chapter_ids)
+	cfg.set_value("story", "texts_answered", texts_answered)
 	cfg.set_value("story", "picks_owed", picks_owed)
 	cfg.set_value("story", "last_excuse_line", last_excuse_line)
 	for k in unlocked.keys():
@@ -167,6 +188,16 @@ func load_stats() -> void:
 	chapters_done = clampi(int(cfg.get_value("story", "chapters_done", 0)), 0, StoryChapters.count())
 	var saved_grades: Variant = cfg.get_value("story", "grades", {})
 	grades = saved_grades if saved_grades is Dictionary else {}
+	var saved_ach: Variant = cfg.get_value("story", "achievements", {})
+	achievements = saved_ach if saved_ach is Dictionary else {}
+	var saved_won: Variant = cfg.get_value("story", "won_chapter_ids", [])
+	won_chapter_ids.clear()
+	if saved_won is Array:
+		for wid in saved_won:
+			var s := str(wid)
+			if not s.is_empty() and not won_chapter_ids.has(s):
+				won_chapter_ids.append(s)
+	texts_answered = maxi(0, int(cfg.get_value("story", "texts_answered", 0)))
 	last_excuse_line = str(cfg.get_value("story", "last_excuse_line", ""))
 	for k in unlocked.keys():
 		unlocked[k] = bool(cfg.get_value("upgrades", k, false))

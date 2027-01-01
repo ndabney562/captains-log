@@ -127,11 +127,13 @@ func _initialize() -> void:
 	md.throne._process(0.016)
 	await ticks(2)
 	check(hud.page_name == "end" and md.upgrades.chapters_done == 1, "full relief ends the chapter and saves it")
-	# Closing the game on this page must not lose the free upgrade.
+	check(bool(md.upgrades.achievements.get("ach_ghost_of_the_yard", false)), "winning a chapter unseen unlocks Ghost of the Yard in live play")
+	# Closing the game on this page must not lose the free upgrade or earned achievements.
 	var again := UpgradeManager.new()
 	again.save_path = SAVE
 	again.load_stats()
 	check(again.get("picks_owed") == 1, "the free upgrade is saved with the chapter")
+	check(bool(again.achievements.get("ach_ghost_of_the_yard", false)) and again.texts_answered == 1 and "brisket" in again.won_chapter_ids, "earned achievement, text count, and won chapter id persist")
 	again.free()
 	# A save from before picks were kept: two chapters done, one upgrade fitted, so one was lost.
 	var old := ConfigFile.new()

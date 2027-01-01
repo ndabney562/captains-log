@@ -524,10 +524,13 @@ func show_title(done: int) -> void:
 func show_chapters(done: int) -> void:
 	_open("chapters", show_chapters.bind(done))
 	var v := _band()
-	var compact := _wide() and _screen().y < 520.0
+	var scr := _screen()
+	var compact := scr.y < 520.0
 	v.add_theme_constant_override("separation", 4 if compact else 0)
 	v.add_child(UiLook.title("Chapters", 36 if compact else 54))
-	var use_grid := _wide() and StoryChapters.count() > 5
+	var use_grid := scr.x >= 600.0 and StoryChapters.count() > 5
+	var avail_w := maxf(200.0, scr.x - 2.0 * EDGE)
+	var col_w := minf(320.0, floorf((avail_w - 18.0) * 0.5)) if use_grid else minf(320.0, avail_w)
 	var host: Control = v
 	if use_grid:
 		var grid := GridContainer.new()
@@ -537,13 +540,23 @@ func show_chapters(done: int) -> void:
 		grid.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		v.add_child(grid)
 		host = grid
+	elif scr.y < 540.0:
+		var sc := ScrollContainer.new()
+		sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+		sc.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		sc.custom_minimum_size = Vector2(col_w, clampf(scr.y - 160.0, 120.0, 340.0))
+		var list_box := UiLook.column(0)
+		list_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		sc.add_child(list_box)
+		v.add_child(sc)
+		host = list_box
 	for i in StoryChapters.count():
 		var open := i <= done
 		var grade := str(upgrades.grades.get(i, "")) if upgrades != null else ""
 		var b := UiLook.row(StoryChapters.label(i) + ("" if grade.is_empty() else "   Grade %s" % grade), 17 if compact else 20, i == done)
 		b.disabled = not open
 		b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-		b.custom_minimum_size.x = 280 if compact else 320
+		b.custom_minimum_size.x = col_w
 		host.add_child(_on(b, func() -> void: chapter_chosen.emit(i)))
 		if i == mini(done, StoryChapters.count() - 1): _focus(b)
 	_air(v, 2.0 if compact else 6.0)
