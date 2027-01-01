@@ -137,8 +137,8 @@ func _initialize() -> void:
 		look("%s chapters" % small_size, root, root.get_visible_rect().size)
 		shud.free()
 		await process_frame
-	# Tiny 320x250 window with 3 simultaneous Chapter 8 achievement unlocks must not clip the end button
-	root.size = Vector2i(320, 250)
+	# Tiny 320x160 window forces scroll overflow on Chapter 8 with 3 unlocks: button stays pinned & visible, summary scrolls by keyboard
+	root.size = Vector2i(320, 160)
 	var thud: FPVHud = load("res://scenes/fpv_hud.tscn").instantiate()
 	thud.upgrades = up
 	root.add_child(thud)
@@ -155,7 +155,9 @@ func _initialize() -> void:
 		"achievements": ["Fumes and Prayers", "Sideways Rain Certified", "Captain's Log Complete"],
 	})
 	for f in 3: await process_frame
-	look("(320, 250) end 8 multi-ach", root, root.get_visible_rect().size)
+	look("(320, 160) end 8 multi-ach overflow", root, root.get_visible_rect().size)
+	var end_sc := thud.find_children("*", "ScrollContainer", true, false)
+	check(end_sc.size() == 1 and (end_sc[0] as ScrollContainer).scroll_vertical == 0, "(320, 160) compact summary starts at top of quote")
 	thud.free()
 	await process_frame
 	up.free()
