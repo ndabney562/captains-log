@@ -358,8 +358,19 @@ func _apply_angular_locks() -> void:
 	axis_lock_angular_y = not is_acro
 	axis_lock_angular_z = not is_acro
 
+func _on_focus_out(is_web: bool = OS.has_feature("web")) -> void:
+	if is_web:
+		_mouse_captured = false
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_WM_WINDOW_FOCUS_OUT:
+		_on_focus_out()
+
 func _set_mouse_capture(captured: bool) -> void:
 	if is_mobile_device:
+		_mouse_captured = false
+		return
+	if captured and OS.has_feature("web") and not DisplayServer.window_is_focused():
 		_mouse_captured = false
 		return
 	_mouse_captured = captured
@@ -774,6 +785,10 @@ func reset_to_pad() -> void:
 		cargo_changed.emit(null)
 	is_perched = false
 	is_target_locked = false
+	_was_on_target = false
+	_scroll_alt_impulse = 0.0
+	_pendulum_offset = Vector3(0.0, -winch_length, 0.0)
+	_pendulum_vel = Vector3.ZERO
 	global_transform = spawn_transform
 	linear_velocity = Vector3.ZERO
 	angular_velocity = Vector3.ZERO
