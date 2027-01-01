@@ -58,7 +58,7 @@ func _initialize() -> void:
 			for t in StoryChapters.TEXTS:
 				for r in t["replies"]: later = r["later"] if r["later"].length() > later.length() else later
 			pages["log %d" % (i + 1)] = hud.show_log_page.bind(i, later)
-			pages["end %d" % (i + 1)] = hud.show_chapter_end.bind({"line": StoryChapters.at(i)["won"], "seconds": 192.0, "seen": 3, "grade": "B", "next": "" if i == 4 else StoryChapters.at(i + 1)["title"]})
+			pages["end %d" % (i + 1)] = hud.show_chapter_end.bind({"line": StoryChapters.at(i)["won"], "seconds": 192.0, "seen": 3, "grade": "B", "next": "" if i == StoryChapters.count() - 1 else StoryChapters.at(i + 1)["title"]})
 			pages["caught %d" % (i + 1)] = hud.show_caught.bind({"line": StoryChapters.caught_line("late", i), "seconds": 192.0, "seen": 3})
 		for p: String in pages:
 			pages[p].call()

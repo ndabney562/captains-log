@@ -524,18 +524,29 @@ func show_title(done: int) -> void:
 func show_chapters(done: int) -> void:
 	_open("chapters", show_chapters.bind(done))
 	var v := _band()
-	v.add_theme_constant_override("separation", 0)
-	v.add_child(UiLook.title("Chapters", 54))
+	var compact := _wide() and _screen().y < 520.0
+	v.add_theme_constant_override("separation", 4 if compact else 0)
+	v.add_child(UiLook.title("Chapters", 36 if compact else 54))
+	var use_grid := _wide() and StoryChapters.count() > 5
+	var host: Control = v
+	if use_grid:
+		var grid := GridContainer.new()
+		grid.columns = 2
+		grid.add_theme_constant_override("h_separation", 18)
+		grid.add_theme_constant_override("v_separation", 0)
+		grid.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		v.add_child(grid)
+		host = grid
 	for i in StoryChapters.count():
 		var open := i <= done
 		var grade := str(upgrades.grades.get(i, "")) if upgrades != null else ""
-		var b := UiLook.row(StoryChapters.label(i) + ("" if grade.is_empty() else "   Grade %s" % grade), 20, i == done)
+		var b := UiLook.row(StoryChapters.label(i) + ("" if grade.is_empty() else "   Grade %s" % grade), 17 if compact else 20, i == done)
 		b.disabled = not open
 		b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-		b.custom_minimum_size.x = 320
-		v.add_child(_on(b, func() -> void: chapter_chosen.emit(i)))
+		b.custom_minimum_size.x = 280 if compact else 320
+		host.add_child(_on(b, func() -> void: chapter_chosen.emit(i)))
 		if i == mini(done, StoryChapters.count() - 1): _focus(b)
-	_air(v)
+	_air(v, 2.0 if compact else 6.0)
 	var back := UiLook.gold("Back", 18)
 	v.add_child(_on(back, show_title.bind(done)))
 

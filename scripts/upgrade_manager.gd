@@ -74,7 +74,7 @@ func _ready() -> void:
 
 ## One free upgrade for each chapter but the last, the first time it is finished.
 func finish_chapter(i: int, grade: String) -> void:
-	if i >= chapters_done and i < StoryChapters.count() - 1: picks_owed += 1
+	if i >= chapters_done and i < StoryChapters.count() - 1 and not all_unlocked(): picks_owed += 1
 	chapters_done = maxi(chapters_done, i + 1)
 	if not grades.has(i) or grade < str(grades[i]):  # "A" sorts before "B"
 		grades[i] = grade
@@ -171,5 +171,6 @@ func load_stats() -> void:
 	for k in unlocked.keys():
 		unlocked[k] = bool(cfg.get_value("upgrades", k, false))
 	# Saves from before picks were kept: whatever is missing was lost by closing the game too early.
-	var missing := mini(chapters_done, StoryChapters.count() - 1) - unlocked.values().count(true)
-	picks_owed = maxi(0, int(cfg.get_value("story", "picks_owed", missing)))
+	var owned_count := unlocked.values().count(true)
+	var missing := mini(chapters_done, mini(StoryChapters.count() - 1, CATALOG.size())) - owned_count
+	picks_owed = clampi(int(cfg.get_value("story", "picks_owed", missing)), 0, CATALOG.size() - owned_count)

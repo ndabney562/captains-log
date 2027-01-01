@@ -19,7 +19,7 @@ func new_throne() -> ThroneRoomController:
 func _initialize() -> void:
 	create_timer(20.0, true).timeout.connect(quit.bind(1))
 	await process_frame
-	check(StoryChapters.count() == 5, "there are five chapters")
+	check(StoryChapters.count() == 8, "there are eight chapters (1:10 pm through midnight)")
 	for i in StoryChapters.count():
 		var ch := StoryChapters.at(i)
 		var last := 0.0
@@ -32,6 +32,28 @@ func _initialize() -> void:
 		for reason in ["seen", "dignity"]:
 			check(StoryChapters.caught_line(reason, i).length() > 20, "%s: has a line for being caught (%s)" % [ch["title"], reason])
 	check(StoryChapters.caught_line("late", 3) != StoryChapters.caught_line("dignity", 3), "being late to the contest has its own line")
+	for ch_idx in [5, 6, 7]:
+		check(StoryChapters.caught_line("late", ch_idx) != StoryChapters.caught_line("dignity", ch_idx), "chapter %d has its own late caught line" % (ch_idx + 1))
+	check(StoryChapters.TEXTS.size() >= 10, "at least 10 family text dilemmas are registered")
+	check(StoryChapters.KNOCKS["dave"].size() >= 8 and StoryChapters.BIG_DAVE_BARKS.size() == 3, "Big Dave knocks and barks are populated")
+	var all_ids: Array = []
+	for ch in StoryChapters.LIST:
+		all_ids.append(ch["id"])
+	var ach := StoryChapters.evaluate_achievements({
+		"won": true,
+		"chapter_id": "leftovers",
+		"times_seen": 0,
+		"grades": {0: "A", 1: "A", 2: "A", 3: "A", 4: "A"},
+		"chili_swapped": true,
+		"chili_remaining_s": 30.0,
+		"battery": 7.5,
+		"won_ids": all_ids,
+		"texts_answered": 10,
+		"stealth_near_dave_s": 3.5,
+	})
+	check(ach.size() == StoryChapters.ACHIEVEMENTS.size() and StoryChapters.ACHIEVEMENTS.size() == 8, "all 8 achievements evaluate and unlock cleanly (%d)" % ach.size())
+	var none_ach := StoryChapters.evaluate_achievements({"won": false, "times_seen": 2, "battery": 50.0})
+	check(none_ach.is_empty(), "empty/failed run unlocks zero achievements")
 	check(StoryChapters.clock(72.4) == "1:12" and StoryChapters.seen_words(1) == "Seen by in-laws once", "times and sightings read as words")
 
 	var t := new_throne()

@@ -1,6 +1,6 @@
 class_name StoryChapters
 extends RefCounted
-## One afternoon at Big Dave's barbecue, in five chapters. Words and numbers only: MissionDirector plays them.
+## One long day at Big Dave's barbecue, in eight chapters. Words and numbers only: MissionDirector plays them.
 ##
 ## errands: `at` is the relief (0 to 100) that calls for the item, `to` is where it goes, `goal` marks the item
 ## with *stars* so the screen can print it in gold. `limit` is a time limit in seconds.
@@ -79,11 +79,84 @@ const LIST: Array[Dictionary] = [
 		"seen": "8:27 pm. The door is open. The whole family is in the photo now. So am I.",
 		"dignity": "8:27 pm. The light went out and I said \"hello?\" and eleven people said \"hello.\"",
 	},
+	{
+		"id": "smores", "title": "The s'mores incident", "time": "9:20 pm", "weather": 2, "dave_watches": true, # DRAFT
+		"cause": "Uncle Rick's 'gourmet' marshmallow dip (9:20 pm) — it was warm mayonnaise and nobody told me.", # DRAFT
+		"opening": "The fire pit is going. Uncle Rick offered me a s'more with a white sauce he called 'campfire glaze.' It was not glaze. Big Dave is guarding the porch with a flashlight.", # DRAFT
+		"strain_rate": 32.0, "relief_rate": 11.5, "surge": 7.0, "tremor": 0.015, "knock": Vector2(7, 11), "text": Vector2(10, 14),
+		"wind": 1.6, "drain": 2.6, "battery": 75.0,
+		"errands": [
+			{"item": "coffee", "at": 28.0, "to": OUTHOUSE, "goal": "Get the *hot coffee* to the outhouse.", "fetch": "Pick up the *hot coffee* from the porch table.", "why": "I need something hot enough to erase the memory of warm marshmallow mayonnaise."}, # DRAFT
+			{"item": "spray", "at": 62.0, "to": OUTHOUSE, "goal": "Get the *bug spray* to the outhouse.", "fetch": "Pick up the *bug spray* from the porch table.", "why": "The porch light is off, so every moth in the county has moved in with me."}, # DRAFT
+			{"item": "tp", "at": 82.0, "to": OUTHOUSE, "limit": 65.0, "goal": "Get the *toilet paper* to the outhouse before Big Dave locks up.", "fetch": "Pick up the *toilet paper* from the porch table.", "why": "Dave just yelled 'last call on the porch.' This is my last call too."}, # DRAFT
+		],
+		"won": "9:47 pm. The moths left first. I respect their judgment.", # DRAFT
+		"seen": "9:34 pm. Big Dave shone the flashlight straight through the crescent moon on the door. We both pretended it was a raccoon.", # DRAFT
+		"dignity": "9:34 pm. I ate a plain graham cracker in the dark to calm my stomach. It did not work.", # DRAFT
+		"late": "9:38 pm. Big Dave turned off the porch light and locked the screen door. The roll is still on the table.", # DRAFT
+	},
+	{
+		"id": "fireworks", "title": "Porch fireworks", "time": "10:35 pm", "weather": 2, "dave_watches": true, # DRAFT
+		"cause": "Half a cold brisket sandwich and Roman candles (10:35 pm) — the outhouse shakes every time Dave cheers.", # DRAFT
+		"opening": "Big Dave bought a box of fireworks called 'The Sheriff.' Every launch rattles the latch on this door. My phone is ringing, the wind is up, and the dog is barking at the drone.", # DRAFT
+		"strain_rate": 35.0, "relief_rate": 11.0, "surge": 8.5, "tremor": 0.028, "knock": Vector2(6, 9), "text": Vector2(9, 13),
+		"wind": 2.4, "drain": 3.2, "battery": 65.0,
+		"errands": [
+			{"item": "phone", "at": 30.0, "to": OUTHOUSE, "goal": "Get the *phone charger* to the outhouse.", "fetch": "Pick up the *phone charger* from the porch table.", "why": "Mom-in-Law is live-streaming the fireworks and asking the chat where I am."}, # DRAFT
+			{"item": "chili", "at": 58.0, "to": CHILI_TABLE, "limit": 70.0, "goal": "Drop the *store-bought chili* on the picnic table before Dave packs the leftovers.", "fetch": "Pick up the *store-bought chili* from the porch table.", "why": "If Dave packs his real chili into my trunk, tomorrow is already ruined."}, # DRAFT
+			{"item": "plunger", "at": 80.0, "to": OUTHOUSE, "goal": "Get the *plunger* to the outhouse.", "fetch": "Pick up the *plunger* from the porch table.", "why": "The Sheriff just shook loose something structural. Do not ask questions."}, # DRAFT
+		],
+		"won": "11:02 pm. The finale went off at the exact same second I pulled the latch. Nobody heard a thing.", # DRAFT
+		"seen": "10:49 pm. A Roman candle lit up the drone mid-hover. Brother-in-Law yelled 'UFO' and Dave grabbed a spatula.", # DRAFT
+		"dignity": "10:49 pm. The latch popped open during the salute. Eleven people clapped, and not for the sky.", # DRAFT
+		"late": "10:53 pm. Dave loaded two gallons of contest chili into the passenger seat of my Honda.", # DRAFT
+	},
+	{
+		"id": "leftovers", "title": "The midnight truce", "time": "11:45 pm", "weather": 1, "dave_watches": true, # DRAFT
+		"cause": "Eleven hours of hospitality (11:45 pm) — if I make it to midnight, I am legally a resident of this shed.", # DRAFT
+		"opening": "It is raining again, it is almost midnight, and the yard is down to me, Big Dave, and one dying battery. If I survive this last run, I can walk out to the car like a normal guest.", # DRAFT
+		"strain_rate": 37.0, "relief_rate": 10.5, "surge": 9.0, "tremor": 0.030, "knock": Vector2(5, 8), "text": Vector2(8, 12),
+		"wind": 3.0, "drain": 3.5, "battery": 55.0,
+		"errands": [
+			{"item": "tp", "at": 26.0, "to": OUTHOUSE, "goal": "Get the *toilet paper* to the outhouse.", "fetch": "Pick up the *toilet paper* from the porch table.", "why": "One final roll between me and the interstate."}, # DRAFT
+			{"item": "coffee", "at": 56.0, "to": OUTHOUSE, "limit": 65.0, "goal": "Get the *hot coffee* to the outhouse before it cools.", "fetch": "Pick up the *hot coffee* from the porch table.", "why": "I have a forty-minute drive home and zero feeling below the knees."}, # DRAFT
+			{"item": "plunger", "at": 82.0, "to": OUTHOUSE, "limit": 60.0, "goal": "Get the *plunger* to the outhouse for the final stand.", "fetch": "Pick up the *plunger* from the porch table.", "why": "Leave no trace. That is the rule of the woods and of Big Dave's yard."}, # DRAFT
+		],
+		"won": "12:04 am. I shook Big Dave's hand, took the foil-wrapped ribs, and did not look back. Captain's Log: complete.", # DRAFT
+		"seen": "11:56 pm. Big Dave met me at the door with a poncho and two Tupperware tubs. He knows. He has always known.", # DRAFT
+		"dignity": "11:56 pm. The drone died on the porch roof. I left it there. It belongs to Big Dave now.", # DRAFT
+		"late": "12:00 am. Midnight struck. Mom-in-Law made up the pull-out couch. I am staying for breakfast.", # DRAFT
+	},
 ]
 
 const KNOCKS := {
-	"dave": ["Big Dave: You alright in there, sport?", "Big Dave: Brisket's going cold.", "Big Dave: Is that a drone I hear?", "Brother-in-Law: Bro. It has been twenty minutes."],
+	"dave": [
+		"Big Dave: You alright in there, sport?",
+		"Big Dave: Brisket's going cold.",
+		"Big Dave: Is that a drone I hear?",
+		"Brother-in-Law: Bro. It has been twenty minutes.",
+		"Big Dave: You still in there, sport? Even the brisket took less time than this.", # DRAFT
+		"Big Dave: I got a fresh tray of ribs coming off. Say the word and I'll slide one under.", # DRAFT
+		"Big Dave: Look, if it was Rick's sushi, just knock twice. No judgment.", # DRAFT
+		"Big Dave: I heard a propeller again. Tell me we don't have hornets.", # DRAFT
+	],
 	"mom": ["Mom-in-Law: Sweetie? We are doing the photo.", "Mom-in-Law: I can see your shoes.", "Mom-in-Law: I have a key, you know.", "Mom-in-Law: Everyone is waiting. Everyone."],
+}
+
+const BIG_DAVE_BARKS := {
+	"grill_idle": [
+		"Big Dave: Sixteen hours at two-twenty-five... city boy doesn't know what he's missing.", # DRAFT
+		"Big Dave: Tongs clicked twice. That means the coals are right.", # DRAFT
+	],
+	"patrol": [
+		"Big Dave: Swear I saw a roll of two-ply fly past the clothesline.", # DRAFT
+		"Big Dave: Barnaby, stop barking at the porch. There's nothing up there.", # DRAFT
+	],
+	"drone_spotted": [
+		"Big Dave: Hold on—is that a little helicopter with my coffee?!", # DRAFT
+		"Big Dave: Hey! Airspace over the grill is restricted!", # DRAFT
+		"Big Dave: Rick! Get the binoculars—the bird's got a plunger!", # DRAFT
+	],
 }
 
 ## Each text can be answered two ways. The one you pick comes back on the next log page.
@@ -100,6 +173,35 @@ const TEXTS: Array[Dictionary] = [
 	{"from": "Big Dave", "body": "Don't tell me my cooking got to you, city boy.", "replies": [
 		{"say": "Best I ever had", "later": "Big Dave is packing me a cooler of leftovers. It has my name on it."},
 		{"say": "Just stretching my legs", "later": "Big Dave has signed me up for the sack race, since I like my legs so much."}]},
+	{"from": "Mom-in-Law", "body": "Did you try Rick's campfire glaze? He made it special for you.", "replies": [ # DRAFT
+		{"say": "Saving it for home", "later": "Uncle Rick has put a pint of warm glaze in my coat pocket."}, # DRAFT
+		{"say": "Already had two", "later": "Uncle Rick is making a fresh batch just for me."}]}, # DRAFT
+	{"from": "Brother-in-Law", "body": "bro dad is staring at the sky with tongs again", "replies": [ # DRAFT
+		{"say": "Tell him it's a hawk", "later": "Big Dave is now trying to feed brisket to a hawk that does not exist."}, # DRAFT
+		{"say": "Distract him with ribs", "later": "Brother-in-Law ate the distraction ribs himself."}]}, # DRAFT
+	{"from": "Big Dave", "body": "You missed the first mortar. You still on a work call?", "replies": [ # DRAFT
+		{"say": "Big client in Tokyo", "later": "Big Dave is telling the neighbors I run a tuna syndicate in Tokyo."}, # DRAFT
+		{"say": "Just checking my fantasy team", "later": "Big Dave wants to trade me his backup kicker through the door."}]}, # DRAFT
+	{"from": "Uncle Rick", "body": "I think I saw your bird carrying a coffee mug.", "replies": [ # DRAFT
+		{"say": "Smart breed", "later": "Uncle Rick has started a bird-watching group chat with the whole block."}, # DRAFT
+		{"say": "That's the neighbor's owl", "later": "Uncle Rick is knocking on the neighbor's door to ask about their owl."}]}, # DRAFT
+	{"from": "Mom-in-Law", "body": "We're packing leftovers! How many tubs of chili do you want?", "replies": [ # DRAFT
+		{"say": "Just the store-bought one", "later": "Mom-in-Law paused for forty seconds and replied with a single question mark."}, # DRAFT
+		{"say": "Surprise me", "later": "There are four gallons of chili taped shut in my back seat."}]}, # DRAFT
+	{"from": "Big Dave", "body": "Rain's back. Porch light's staying on till you make it out, sport.", "replies": [ # DRAFT
+		{"say": "Be right there, Dave", "later": "Big Dave set up a lawn chair facing the outhouse so I wouldn't get lost."}, # DRAFT
+		{"say": "Go ahead without me", "later": "Big Dave brought a second umbrella for the outhouse door."}]}, # DRAFT
+]
+
+const ACHIEVEMENTS: Array[Dictionary] = [
+	{"id": "ach_ghost_of_the_yard", "title": "Ghost of the Yard", "desc": "Finish any chapter without Big Dave spotting the drone once."}, # DRAFT
+	{"id": "ach_two_ply_ace", "title": "Two-Ply Ace", "desc": "Earn an A grade on Chapters 1 through 5."}, # DRAFT
+	{"id": "ach_chili_heist", "title": "The Two-Dollar Heist", "desc": "Swap the store-bought chili on the picnic table with at least 25s remaining."}, # DRAFT
+	{"id": "ach_fumes_and_prayers", "title": "Fumes and Prayers", "desc": "Complete Chapter 5 or Chapter 8 with under 10% drone battery remaining."}, # DRAFT
+	{"id": "ach_storm_pilot", "title": "Sideways Rain Certified", "desc": "Complete both rain chapters (coffee and leftovers) cleanly."}, # DRAFT
+	{"id": "ach_smooth_texter", "title": "Diplomatic Immunity", "desc": "Reply to 10 family text messages in a campaign without timing out."}, # DRAFT
+	{"id": "ach_low_altitude", "title": "Under the Tongs", "desc": "Fly beneath Big Dave's sight floor within 5m of him for 3 continuous seconds."}, # DRAFT
+	{"id": "ach_midnight_survivor", "title": "Captain's Log Complete", "desc": "Survive all 8 chapters from 1:10 pm through midnight."}, # DRAFT
 ]
 
 static func count() -> int:
@@ -131,3 +233,39 @@ static func clock(seconds: float) -> String:
 	var s := int(seconds)
 	@warning_ignore("integer_division")
 	return "%d:%02d" % [s / 60, s % 60]
+
+
+static func evaluate_achievements(stats: Dictionary) -> Array[String]:
+	var unlocked: Array[String] = []
+	var won := bool(stats.get("won", false))
+	var ch_id := str(stats.get("chapter_id", ""))
+	if won and int(stats.get("times_seen", 1)) == 0:
+		unlocked.append("ach_ghost_of_the_yard")
+	var grades_map: Dictionary = stats.get("grades", {})
+	var five_a := true
+	for idx in range(5):
+		if str(grades_map.get(idx, "")) != "A":
+			five_a = false
+			break
+	if five_a:
+		unlocked.append("ach_two_ply_ace")
+	if bool(stats.get("chili_swapped", false)) and float(stats.get("chili_remaining_s", 0.0)) >= 25.0:
+		unlocked.append("ach_chili_heist")
+	var bat := float(stats.get("battery", 100.0))
+	if won and (ch_id == "knocking" or ch_id == "leftovers") and bat > 0.0 and bat < 10.0:
+		unlocked.append("ach_fumes_and_prayers")
+	var won_ids: Array = stats.get("won_ids", [])
+	if "coffee" in won_ids and "leftovers" in won_ids:
+		unlocked.append("ach_storm_pilot")
+	if int(stats.get("texts_answered", 0)) >= 10:
+		unlocked.append("ach_smooth_texter")
+	if float(stats.get("stealth_near_dave_s", 0.0)) >= 3.0:
+		unlocked.append("ach_low_altitude")
+	var all_8 := true
+	for ch in LIST:
+		if not (ch["id"] in won_ids):
+			all_8 = false
+			break
+	if all_8:
+		unlocked.append("ach_midnight_survivor")
+	return unlocked

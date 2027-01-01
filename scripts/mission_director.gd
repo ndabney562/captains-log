@@ -536,7 +536,8 @@ func _trick(id: String) -> void:
 
 func _tip() -> String:
 	if is_rush_mode: return "%d points%s" % [score, "   ×%d" % streak if streak > 1 else ""]
-	var before := "Judging in %s. " % StoryChapters.clock(ceilf(errand_left)) if errand_left > 0.0 else ""
+	var timer_fmt := "Judging in %s. " if throne.chapter.get("id", "") == "chili" else "Time left: %s. "
+	var before := timer_fmt % StoryChapters.clock(ceilf(errand_left)) if errand_left > 0.0 else ""
 	if _seen_now: return before + TIP_SEEN
 	var it := drone.carried_item
 	if it != null:
