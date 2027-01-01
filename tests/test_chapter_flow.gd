@@ -122,12 +122,20 @@ func _initialize() -> void:
 	hud.reply_pressed.emit(0)  # no text on screen: nothing to answer
 	md.throne.text = StoryChapters.TEXTS[0]
 	md.throne.text_alert_active = true
-	hud.reply_pressed.emit(1)
+	# Use direct throne.send_reply (same path as 1/2 and T/Y keyboard shortcuts) and verify immediate persistence
+	md.throne.send_reply(1)
+	var mid_check := UpgradeManager.new()
+	mid_check.save_path = SAVE
+	mid_check.load_stats()
+	check(mid_check.texts_answered == 1, "keyboard/direct text reply saves texts_answered immediately")
+	mid_check.free()
+	# Simulate an indoor door-knock sighting (not a drone sighting): Ghost of the Yard must still unlock
+	md.throne.times_seen = 1
 	md.throne.relief_pct = 100.0
 	md.throne._process(0.016)
 	await ticks(2)
 	check(hud.page_name == "end" and md.upgrades.chapters_done == 1, "full relief ends the chapter and saves it")
-	check(bool(md.upgrades.achievements.get("ach_ghost_of_the_yard", false)), "winning a chapter unseen unlocks Ghost of the Yard in live play")
+	check(bool(md.upgrades.achievements.get("ach_ghost_of_the_yard", false)), "winning with 0 drone sightings unlocks Ghost of the Yard even after an indoor knock sighting")
 	# Closing the game on this page must not lose the free upgrade or earned achievements.
 	var again := UpgradeManager.new()
 	again.save_path = SAVE
@@ -135,15 +143,15 @@ func _initialize() -> void:
 	check(again.get("picks_owed") == 1, "the free upgrade is saved with the chapter")
 	check(bool(again.achievements.get("ach_ghost_of_the_yard", false)) and again.texts_answered == 1 and "brisket" in again.won_chapter_ids, "earned achievement, text count, and won chapter id persist")
 	again.free()
-	# A save from before picks were kept: two chapters done, one upgrade fitted, so one was lost.
+	# A save from before picks were kept: three chapters done, one upgrade fitted; legacy wins seed won_chapter_ids.
 	var old := ConfigFile.new()
-	old.set_value("story", "chapters_done", 2)
+	old.set_value("story", "chapters_done", 3)
 	old.set_value("upgrades", UpgradeManager.CATALOG[0]["id"], true)
 	old.save("user://test_old_save.cfg")
 	var older := UpgradeManager.new()
 	older.save_path = "user://test_old_save.cfg"
 	older.load_stats()
-	check(older.picks_owed == 1, "an older save gets back the upgrade it lost")
+	check(older.picks_owed == 2 and "coffee" in older.won_chapter_ids, "an older save gets back its upgrades and seeds won_chapter_ids")
 	older.free()
 	DirAccess.remove_absolute("user://test_old_save.cfg")
 	hud.title_chosen.emit()

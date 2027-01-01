@@ -79,7 +79,7 @@ func _initialize() -> void:
 			for t in StoryChapters.TEXTS:
 				for r in t["replies"]: later = r["later"] if r["later"].length() > later.length() else later
 			pages["log %d" % (i + 1)] = hud.show_log_page.bind(i, later)
-			pages["end %d" % (i + 1)] = hud.show_chapter_end.bind({"line": StoryChapters.at(i)["won"], "seconds": 192.0, "seen": 3, "grade": "B", "next": "" if i == StoryChapters.count() - 1 else StoryChapters.at(i + 1)["title"]})
+			pages["end %d" % (i + 1)] = hud.show_chapter_end.bind({"line": StoryChapters.at(i)["won"], "seconds": 192.0, "seen": 3, "grade": "B", "next": "" if i == StoryChapters.count() - 1 else StoryChapters.at(i + 1)["title"], "achievements": ["Ghost of the Yard"] if i == 0 else []})
 			pages["caught %d" % (i + 1)] = hud.show_caught.bind({"line": StoryChapters.caught_line("late", i), "seconds": 192.0, "seen": 3})
 		for p: String in pages:
 			pages[p].call()
@@ -119,16 +119,20 @@ func _initialize() -> void:
 		hud.free()
 		touch_hud.free()
 		await process_frame
-	for small_size: Vector2i in [Vector2i(480, 420), Vector2i(390, 420)]:
+	var full_grades := {}
+	for gi in StoryChapters.count():
+		full_grades[gi] = "A"
+	up.grades = full_grades
+	for small_size: Vector2i in [Vector2i(600, 800), Vector2i(480, 420), Vector2i(390, 420), Vector2i(320, 420)]:
 		root.size = small_size
 		var shud: FPVHud = load("res://scenes/fpv_hud.tscn").instantiate()
 		shud.upgrades = up
 		root.add_child(shud)
-		shud.touch = true
+		shud.touch = small_size.x < 500
 		shud._refit()
 		await process_frame
 		await process_frame
-		shud.show_chapters(4)
+		shud.show_chapters(StoryChapters.count() - 1)
 		for f in 3: await process_frame
 		look("%s chapters" % small_size, root, root.get_visible_rect().size)
 		shud.free()

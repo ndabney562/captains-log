@@ -103,6 +103,8 @@ var _chili_swapped: bool = false
 var _chili_remaining_s: float = 0.0
 var _low_pass_near_dave_s: float = 0.0
 var _low_pass_max_s: float = 0.0
+var _low_pass_awarded: bool = false
+var _drone_sightings: int = 0
 var _dave_bark_cd: float = 12.0
 
 func _ready() -> void:
@@ -162,6 +164,9 @@ func _ready() -> void:
 		toast_requested.emit("Just a second!", false))
 	throne.excuse_sent.connect(func(reply: Dictionary) -> void:
 		_excuse_later = reply["later"]
+		upgrades.texts_answered += 1
+		upgrades.save_stats()
+		_evaluate_and_toast_achievements(false, true)
 		sfx.play_pickup()
 		haptics.pulse_hook())
 	throne.text_received.connect(func() -> void: audio.play_text_chime())
@@ -207,7 +212,7 @@ func _connect_hud() -> void:
 	hud.home_pressed.connect(send_home)
 	hud.camera_pressed.connect(drone.cycle_camera_mode)
 	hud.door_pressed.connect(throne.kick_door_shut)
-	hud.reply_pressed.connect(_on_reply_pressed)
+	hud.reply_pressed.connect(throne.send_reply)
 	hud.push_changed.connect(throne.set_pushing)
 	hud.brace_pressed.connect(throne.brace)
 	hud.settings_changed.connect(apply_settings)
@@ -304,6 +309,8 @@ func begin_chapter(i: int) -> void:
 	_chili_remaining_s = 0.0
 	_low_pass_near_dave_s = 0.0
 	_low_pass_max_s = 0.0
+	_low_pass_awarded = false
+	_drone_sightings = 0
 	_dave_bark_cd = 12.0
 	_clear_yard()
 	var ch := StoryChapters.at(i)
@@ -373,40 +380,38 @@ func _on_chapter_won() -> void:
 	var grade := StoryChapters.grade(throne.composure_pct, throne.times_seen)
 	if chapter_i >= upgrades.chapters_done: upgrades.last_excuse_line = _excuse_later
 	upgrades.finish_chapter(chapter_i, grade)
-	_evaluate_and_toast_achievements(true)
+	var unlocked_titles := _evaluate_and_toast_achievements(true, false)
 	audio.play_flush_fanfare()
 	haptics.pulse_delivery(true)
 	captain_log_completed.emit({"line": StoryChapters.at(chapter_i)["won"], "seconds": chapter_seconds, "seen": throne.times_seen, "grade": grade,
-		"next": "" if chapter_i == StoryChapters.count() - 1 else StoryChapters.at(chapter_i + 1)["title"]})
+		"next": "" if chapter_i == StoryChapters.count() - 1 else StoryChapters.at(chapter_i + 1)["title"],
+		"achievements": unlocked_titles})
 
 
-func _on_reply_pressed(idx: int) -> void:
-	var was_open := throne.text_alert_active
-	throne.send_reply(idx)
-	if was_open and not throne.text_alert_active:
-		upgrades.texts_answered += 1
-		_evaluate_and_toast_achievements(false)
-
-
-func _evaluate_and_toast_achievements(won_now: bool) -> void:
+func _evaluate_and_toast_achievements(won_now: bool, emit_toast: bool = true) -> Array[String]:
 	var ch_id := str(StoryChapters.at(chapter_i).get("id", ""))
 	var stats := {
 		"won": won_now,
 		"chapter_id": ch_id,
 		"times_seen": throne.times_seen,
+		"drone_times_seen": _drone_sightings,
 		"grades": upgrades.grades,
 		"chili_swapped": _chili_swapped,
 		"chili_remaining_s": _chili_remaining_s,
 		"battery": drone.battery_pct,
 		"won_ids": upgrades.won_chapter_ids,
 		"texts_answered": upgrades.texts_answered,
-		"low_pass_near_dave_s": _low_pass_max_s,
+		"stealth_near_dave_s": _low_pass_max_s,
 		"chapters_done": upgrades.chapters_done,
 	}
+	var titles: Array[String] = []
 	for ach_id in upgrades.record_achievements(stats):
 		var meta := StoryChapters.achievement_by_id(ach_id)
 		var title := str(meta.get("title", ach_id))
-		toast_requested.emit("Achievement unlocked: %s" % title, false)
+		titles.append(title)
+		if emit_toast:
+			toast_requested.emit("Achievement unlocked: %s" % title, false)
+	return titles
 
 # ---- the 90-second rush ---------------------------------------------------------------------------------------
 
@@ -542,6 +547,9 @@ func _step_sighting(delta: float) -> void:
 		if horiz <= 5.0 and drone.global_position.y < 2.2:
 			_low_pass_near_dave_s += delta
 			_low_pass_max_s = maxf(_low_pass_max_s, _low_pass_near_dave_s)
+			if not _low_pass_awarded and _low_pass_max_s >= 3.0:
+				_low_pass_awarded = true
+				_evaluate_and_toast_achievements(false, true)
 		else:
 			_low_pass_near_dave_s = 0.0
 		_dave_bark_cd -= delta
@@ -556,6 +564,7 @@ func _step_sighting(delta: float) -> void:
 	_low_pass_near_dave_s = 0.0
 	if _unseen_for >= FORGET_SECONDS:
 		throne.times_seen += 1
+		_drone_sightings += 1
 		_alert_buzz()
 		throne.add_inlaw_suspicion(SIGHTING)
 		var spot_pool: Array = StoryChapters.BIG_DAVE_BARKS.get("drone_spotted", [])
@@ -648,6 +657,7 @@ func _on_payload_landed(item: PayloadItem, through_moon: bool, where: String) ->
 		if where == StoryChapters.CHILI_TABLE:
 			_chili_swapped = true
 			_chili_remaining_s = maxf(_chili_remaining_s, errand_left)
+			_evaluate_and_toast_achievements(false, true)
 		phase = "outhouse"
 		errand_left = 0.0
 		_seen_now = false

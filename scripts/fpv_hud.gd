@@ -528,10 +528,25 @@ func show_chapters(done: int) -> void:
 	var compact := scr.y < 520.0
 	v.add_theme_constant_override("separation", 4 if compact else 0)
 	v.add_child(UiLook.title("Chapters", 36 if compact else 54))
-	var use_grid := scr.x >= 600.0 and StoryChapters.count() > 5
 	var avail_w := maxf(200.0, scr.x - 2.0 * EDGE)
-	var col_w := minf(320.0, floorf((avail_w - 18.0) * 0.5)) if use_grid else minf(320.0, avail_w)
+	var row_font := 17 if compact else 20
+	var buttons: Array[Button] = []
+	var max_row_w := 0.0
+	for i in StoryChapters.count():
+		var open := i <= done
+		var grade := str(upgrades.grades.get(i, "")) if upgrades != null else ""
+		var label_txt := StoryChapters.label(i) + ("" if grade.is_empty() else "   Grade %s" % grade)
+		var b := UiLook.row(label_txt, row_font, i == done)
+		b.disabled = not open
+		b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		var fnt := b.get_theme_font("font")
+		var txt_w := (fnt.get_string_size(label_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, row_font).x if fnt != null else float(label_txt.length()) * float(row_font) * 0.6) + 32.0
+		max_row_w = maxf(max_row_w, maxf(b.get_combined_minimum_size().x, txt_w))
+		buttons.append(b)
+	var use_grid := _wide() and StoryChapters.count() > 5 and (2.0 * max_row_w + 18.0 <= avail_w)
+	var col_w := minf(maxf(260.0, max_row_w), floorf((avail_w - 18.0) * 0.5)) if use_grid else minf(maxf(260.0, max_row_w), avail_w)
 	var host: Control = v
+	var sc: ScrollContainer = null
 	if use_grid:
 		var grid := GridContainer.new()
 		grid.columns = 2
@@ -540,25 +555,27 @@ func show_chapters(done: int) -> void:
 		grid.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		v.add_child(grid)
 		host = grid
-	elif scr.y < 540.0:
-		var sc := ScrollContainer.new()
+	elif float(StoryChapters.count()) * 48.0 + 160.0 > scr.y:
+		sc = ScrollContainer.new()
 		sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+		sc.follow_focus = true
 		sc.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-		sc.custom_minimum_size = Vector2(col_w, clampf(scr.y - 160.0, 120.0, 340.0))
+		sc.custom_minimum_size = Vector2(minf(maxf(col_w, max_row_w), avail_w), clampf(scr.y - 160.0, 120.0, 360.0))
 		var list_box := UiLook.column(0)
 		list_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		sc.add_child(list_box)
 		v.add_child(sc)
 		host = list_box
+	var focused_btn: Button = null
 	for i in StoryChapters.count():
-		var open := i <= done
-		var grade := str(upgrades.grades.get(i, "")) if upgrades != null else ""
-		var b := UiLook.row(StoryChapters.label(i) + ("" if grade.is_empty() else "   Grade %s" % grade), 17 if compact else 20, i == done)
-		b.disabled = not open
-		b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-		b.custom_minimum_size.x = col_w
+		var b := buttons[i]
+		b.custom_minimum_size.x = maxf(col_w, minf(max_row_w, avail_w)) if not use_grid else maxf(col_w, max_row_w)
 		host.add_child(_on(b, func() -> void: chapter_chosen.emit(i)))
-		if i == mini(done, StoryChapters.count() - 1): _focus(b)
+		if i == mini(done, StoryChapters.count() - 1):
+			focused_btn = b
+			_focus(b)
+	if sc != null and focused_btn != null:
+		sc.ensure_control_visible.call_deferred(focused_btn)
 	_air(v, 2.0 if compact else 6.0)
 	var back := UiLook.gold("Back", 18)
 	v.add_child(_on(back, show_title.bind(done)))
@@ -577,13 +594,19 @@ func show_log_page(i: int, extra: String) -> void:
 	v.add_child(_on(b, func() -> void: log_closed.emit()))
 	_focus(b)
 
-## info: line, seconds, seen, grade, next (a chapter's name, or empty after the last)
+## info: line, seconds, seen, grade, next (a chapter's name, or empty after the last), optional achievements
 func show_chapter_end(info: Dictionary) -> void:
 	_open("end", show_chapter_end.bind(info))
 	var v := _band()
 	v.add_child(_heading("Dignity saved"))
 	v.add_child(_centred(UiLook.wrapped("“%s”" % info["line"], 21, _measure())))
 	v.add_child(_facts(info, true))
+	var achs: Array = info.get("achievements", [])
+	if not achs.is_empty():
+		var names := PackedStringArray()
+		for a in achs:
+			names.append(str(a))
+		v.add_child(_centred(UiLook.wrapped("Unlocked: %s" % ", ".join(names), 16, _measure(), true, UiLook.GOLD)))
 	var last: bool = str(info["next"]).is_empty()
 	_air(v)
 	var b := UiLook.gold("The end" if last else "Next: %s" % info["next"], 22)

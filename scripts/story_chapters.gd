@@ -254,7 +254,7 @@ static func evaluate_achievements(stats: Dictionary) -> Array[String]:
 	var unlocked: Array[String] = []
 	var won := bool(stats.get("won", false))
 	var ch_id := str(stats.get("chapter_id", ""))
-	if won and int(stats.get("times_seen", 1)) == 0:
+	if won and int(stats.get("drone_times_seen", stats.get("times_seen", 1))) == 0:
 		unlocked.append("ach_ghost_of_the_yard")
 	var grades_map: Dictionary = stats.get("grades", {})
 	var five_a := true

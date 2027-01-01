@@ -197,6 +197,17 @@ func load_stats() -> void:
 			var s := str(wid)
 			if not s.is_empty() and not won_chapter_ids.has(s):
 				won_chapter_ids.append(s)
+	# Seed won_chapter_ids from legacy chapters_done / grades so older saves keep campaign credit.
+	for i in range(chapters_done):
+		var cid := str(StoryChapters.at(i).get("id", ""))
+		if not cid.is_empty() and not won_chapter_ids.has(cid):
+			won_chapter_ids.append(cid)
+	for g_key in grades.keys():
+		var gi := int(g_key)
+		if gi >= 0 and gi < StoryChapters.count():
+			var cid := str(StoryChapters.at(gi).get("id", ""))
+			if not cid.is_empty() and not won_chapter_ids.has(cid):
+				won_chapter_ids.append(cid)
 	texts_answered = maxi(0, int(cfg.get_value("story", "texts_answered", 0)))
 	last_excuse_line = str(cfg.get_value("story", "last_excuse_line", ""))
 	for k in unlocked.keys():
