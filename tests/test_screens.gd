@@ -137,6 +137,27 @@ func _initialize() -> void:
 		look("%s chapters" % small_size, root, root.get_visible_rect().size)
 		shud.free()
 		await process_frame
+	# Tiny 320x250 window with 3 simultaneous Chapter 8 achievement unlocks must not clip the end button
+	root.size = Vector2i(320, 250)
+	var thud: FPVHud = load("res://scenes/fpv_hud.tscn").instantiate()
+	thud.upgrades = up
+	root.add_child(thud)
+	thud.touch = true
+	thud._refit()
+	await process_frame
+	await process_frame
+	thud.show_chapter_end({
+		"line": StoryChapters.at(StoryChapters.count() - 1)["won"],
+		"seconds": 215.0,
+		"seen": 0,
+		"grade": "A",
+		"next": "",
+		"achievements": ["Fumes and Prayers", "Sideways Rain Certified", "Captain's Log Complete"],
+	})
+	for f in 3: await process_frame
+	look("(320, 250) end 8 multi-ach", root, root.get_visible_rect().size)
+	thud.free()
+	await process_frame
 	up.free()
 	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_screens.cfg"))
 	print("screen_tests: ", "PASS" if _failed == 0 else "FAIL (%d)" % _failed)
