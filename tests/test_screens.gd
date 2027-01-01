@@ -137,6 +137,29 @@ func _initialize() -> void:
 		look("%s chapters" % small_size, root, root.get_visible_rect().size)
 		shud.free()
 		await process_frame
+	# Tiny 320x160 window forces scroll overflow on Chapter 8 with 3 unlocks: button stays pinned & visible, summary scrolls by keyboard
+	root.size = Vector2i(320, 160)
+	var thud: FPVHud = load("res://scenes/fpv_hud.tscn").instantiate()
+	thud.upgrades = up
+	root.add_child(thud)
+	thud.touch = true
+	thud._refit()
+	await process_frame
+	await process_frame
+	thud.show_chapter_end({
+		"line": StoryChapters.at(StoryChapters.count() - 1)["won"],
+		"seconds": 215.0,
+		"seen": 0,
+		"grade": "A",
+		"next": "",
+		"achievements": ["Fumes and Prayers", "Sideways Rain Certified", "Captain's Log Complete"],
+	})
+	for f in 3: await process_frame
+	look("(320, 160) end 8 multi-ach overflow", root, root.get_visible_rect().size)
+	var end_sc := thud.find_children("*", "ScrollContainer", true, false)
+	check(end_sc.size() == 1 and (end_sc[0] as ScrollContainer).scroll_vertical == 0, "(320, 160) compact summary starts at top of quote")
+	thud.free()
+	await process_frame
 	up.free()
 	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_screens.cfg"))
 	print("screen_tests: ", "PASS" if _failed == 0 else "FAIL (%d)" % _failed)

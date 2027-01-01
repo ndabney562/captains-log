@@ -598,19 +598,51 @@ func show_log_page(i: int, extra: String) -> void:
 func show_chapter_end(info: Dictionary) -> void:
 	_open("end", show_chapter_end.bind(info))
 	var v := _band()
-	v.add_child(_heading("Dignity saved"))
-	v.add_child(_centred(UiLook.wrapped("“%s”" % info["line"], 21, _measure())))
-	v.add_child(_facts(info, true))
+	var scr := _screen()
+	var compact := scr.y < 360.0
+	var host: VBoxContainer = v
+	var sc: ScrollContainer = null
+	if compact:
+		v.add_theme_constant_override("separation", 4)
+		sc = ScrollContainer.new()
+		sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+		sc.focus_mode = Control.FOCUS_ALL
+		sc.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		var max_w := maxf(240.0, scr.x - 2.0 * EDGE)
+		sc.custom_minimum_size = Vector2(max_w, maxf(64.0, scr.y - 96.0))
+		var inner := UiLook.column(4)
+		inner.alignment = BoxContainer.ALIGNMENT_CENTER
+		inner.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		sc.add_child(inner)
+		v.add_child(sc)
+		host = inner
+	host.add_child(UiLook.title("Dignity saved", 28) if compact else _heading("Dignity saved"))
+	var wrap_w := minf(_measure(), maxf(220.0, scr.x - 2.0 * EDGE - (16.0 if compact else 0.0)))
+	host.add_child(_centred(UiLook.wrapped("“%s”" % info["line"], 15 if compact else 21, wrap_w)))
+	host.add_child(_facts(info, true))
 	var achs: Array = info.get("achievements", [])
 	if not achs.is_empty():
 		var names := PackedStringArray()
 		for a in achs:
 			names.append(str(a))
-		v.add_child(_centred(UiLook.wrapped("Unlocked: %s" % ", ".join(names), 16, _measure(), true, UiLook.GOLD)))
+		host.add_child(_centred(UiLook.wrapped("Unlocked: %s" % ", ".join(names), 14 if compact else 16, wrap_w, true, UiLook.GOLD)))
 	var last: bool = str(info["next"]).is_empty()
-	_air(v)
-	var b := UiLook.gold("The end" if last else "Next: %s" % info["next"], 22)
+	_air(v, 2.0 if compact else 6.0)
+	var b := UiLook.gold("The end" if last else "Next: %s" % info["next"], 18 if compact else 22)
 	v.add_child(_on(b, func() -> void: next_chosen.emit()))
+	if sc != null:
+		var scroll_keys := func(ev: InputEvent) -> void:
+			if not (ev is InputEventKey and ev.pressed):
+				return
+			match (ev as InputEventKey).keycode:
+				KEY_UP: sc.scroll_vertical = maxi(0, sc.scroll_vertical - 28)
+				KEY_DOWN: sc.scroll_vertical += 28
+				KEY_PAGEUP: sc.scroll_vertical = maxi(0, sc.scroll_vertical - int(sc.size.y))
+				KEY_PAGEDOWN: sc.scroll_vertical += int(sc.size.y)
+				KEY_HOME: sc.scroll_vertical = 0
+				KEY_END: sc.scroll_vertical = int(sc.get_v_scroll_bar().max_value)
+		sc.gui_input.connect(scroll_keys)
+		b.gui_input.connect(scroll_keys)
 	_focus(b)
 
 ## info: line, seconds, seen

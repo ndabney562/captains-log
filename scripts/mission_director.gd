@@ -544,7 +544,7 @@ func _step_sighting(delta: float) -> void:
 	if not _seen_now:
 		_unseen_for += delta
 		var horiz := Vector2(drone.global_position.x - dave.global_position.x, drone.global_position.z - dave.global_position.z).length()
-		if horiz <= 5.0 and drone.global_position.y < 2.2:
+		if horiz <= 5.0 and drone.global_position.y - dave.global_position.y < BigDave.HIDDEN_BELOW_M:
 			_low_pass_near_dave_s += delta
 			_low_pass_max_s = maxf(_low_pass_max_s, _low_pass_near_dave_s)
 			if not _low_pass_awarded and _low_pass_max_s >= 3.0:

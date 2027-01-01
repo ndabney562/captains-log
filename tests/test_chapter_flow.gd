@@ -201,6 +201,14 @@ func _initialize() -> void:
 	var s := md.throne.inlaw_suspicion_pct
 	await ticks(8)
 	check(md.throne.inlaw_suspicion_pct <= s, "staying low hides it")
+	# Relative sight-floor check on raised ground: world y > 2.2 still counts when below Dave + HIDDEN_BELOW_M
+	var saved_dave_pos := dave.position
+	dave.position = saved_dave_pos + Vector3(0, 2.0, 0)
+	md.drone.global_position = dave.global_position + Vector3(0, 1.4, 3.0)
+	md._step_sighting(1.6)
+	md._step_sighting(1.6)
+	check(bool(md.upgrades.achievements.get("ach_low_altitude", false)), "low pass beneath Dave's relative sight floor on raised ground unlocks Under the Tongs")
+	dave.position = saved_dave_pos
 	dave.set_process(true)
 
 	# The chili chapter: another place to deliver to, against the clock.
