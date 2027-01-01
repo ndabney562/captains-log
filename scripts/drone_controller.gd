@@ -358,9 +358,13 @@ func _apply_angular_locks() -> void:
 	axis_lock_angular_y = not is_acro
 	axis_lock_angular_z = not is_acro
 
+func _on_focus_out(is_web: bool = OS.has_feature("web")) -> void:
+	if is_web:
+		_mouse_captured = false
+
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_WM_WINDOW_FOCUS_OUT:
-		_mouse_captured = false
+		_on_focus_out()
 
 func _set_mouse_capture(captured: bool) -> void:
 	if is_mobile_device:

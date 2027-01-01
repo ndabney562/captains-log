@@ -18,7 +18,7 @@ class FinishWebBuild(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertIn('"phone.pck": {"size": 5, "hash": "', page)
         self.assertLess(page.index("function pickPack"), page.index("new Engine(GODOT_CONFIG)"))
-        self.assertLess(page.index("guardPointerLock("), page.index("new Engine(GODOT_CONFIG)"))
+        self.assertLess(page.index("guardPointerLock(typeof Element !== 'undefined' ? Element.prototype : null);"), page.index("new Engine(GODOT_CONFIG)"))
         self.assertEqual(page.count("new Engine("), 1)
         self.assertNotIn("__FILES__", page)
 

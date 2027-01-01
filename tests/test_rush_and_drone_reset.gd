@@ -36,7 +36,10 @@ func _initialize() -> void:
 
 	drone._mouse_captured = true
 	drone._notification(Node.NOTIFICATION_WM_WINDOW_FOCUS_OUT)
-	check(not drone._mouse_captured, "window focus-out releases _mouse_captured so next click recaptures")
+	check(drone._mouse_captured == (not OS.has_feature("web")), "native desktop focus-out preserves _mouse_captured while web releases it")
+	drone._mouse_captured = true
+	drone._on_focus_out(true)
+	check(not drone._mouse_captured, "web focus-out releases _mouse_captured so next click recaptures")
 
 	# 2. 90-second Rush: no immediate repeat items across 25 picks
 	md.start_rush()
