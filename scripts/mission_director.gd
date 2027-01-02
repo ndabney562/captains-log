@@ -75,6 +75,13 @@ var errand_left: float = 0.0
 var caught_reason: String = ""
 var is_rush_mode: bool = false
 var is_story_mode: bool = true
+var is_daily_challenge: bool = false
+var is_endless_mode: bool = false
+var daily_director: DailyChallengeDirector = null
+var active_daily_date: String = ""
+var active_challenge_params: Dictionary = {}
+var endless_wave: int = 1
+var endless_best_streak: int = 1
 
 var items: Array[PayloadItem] = []
 var current_req: PayloadItem = null
@@ -106,6 +113,10 @@ var _low_pass_max_s: float = 0.0
 var _low_pass_awarded: bool = false
 var _drone_sightings: int = 0
 var _dave_bark_cd: float = 12.0
+var _sightings_in_leg: int = 0
+var _rush_elapsed_s: float = 0.0
+var _last_delivery_elapsed_s: float = -1.0
+var _porch_sweep_angle_deg: float = 0.0
 
 func _ready() -> void:
 	drone = get_node(drone_path) as DroneController
@@ -145,6 +156,7 @@ func _ready() -> void:
 	upgrades = UpgradeManager.new()
 	upgrades.name = "UpgradeManager"
 	add_child(upgrades)
+	daily_director = DailyChallengeDirector.new()
 	upgrades.upgrades_changed.connect(_sync_upgrades_to_drone)
 	_sync_upgrades_to_drone(upgrades.unlocked)
 	hud.upgrades = upgrades
@@ -199,7 +211,9 @@ func _connect_hud() -> void:
 	hud.rush_chosen.connect(start_rush)
 	hud.log_closed.connect(func() -> void: begin_chapter(chapter_i))
 	hud.retry_chosen.connect(func() -> void:
-		if is_rush_mode: start_rush()
+		if is_daily_challenge: start_daily_challenge(active_daily_date)
+		elif is_endless_mode: start_endless_streak()
+		elif is_rush_mode: start_rush()
 		else: begin_chapter(chapter_i))
 	hud.next_chosen.connect(_on_next)
 	hud.upgrade_chosen.connect(func(i: int) -> void:
@@ -297,7 +311,26 @@ func _on_next() -> void:
 
 # ---- a chapter ------------------------------------------------------------------------------------------------
 
+func apply_challenge_modifiers(params: Dictionary) -> void:
+	active_challenge_params = params.duplicate(true)
+	if world != null and world.get_dave() != null:
+		world.get_dave().apply_challenge_params(active_challenge_params)
+
+func clear_challenge_modifiers() -> void:
+	active_challenge_params.clear()
+	is_daily_challenge = false
+	is_endless_mode = false
+	active_daily_date = ""
+	endless_wave = 1
+	endless_best_streak = 1
+	_sightings_in_leg = 0
+	_rush_elapsed_s = 0.0
+	_last_delivery_elapsed_s = -1.0
+	if world != null and world.get_dave() != null:
+		world.get_dave().reset_challenge_params()
+
 func begin_chapter(i: int) -> void:
+	clear_challenge_modifiers()
 	chapter_i = i
 	is_story_mode = true
 	is_rush_mode = false
@@ -416,6 +449,7 @@ func _evaluate_and_toast_achievements(won_now: bool, emit_toast: bool = true) ->
 # ---- the 90-second rush ---------------------------------------------------------------------------------------
 
 func start_rush() -> void:
+	clear_challenge_modifiers()
 	is_story_mode = false
 	is_rush_mode = true
 	rush_time_left = 90.0
@@ -432,6 +466,32 @@ func start_rush() -> void:
 	_take_off()
 	toast_requested.emit("Deliveries add 8 seconds. Through the moon adds 14.", false)
 
+func start_daily_challenge(iso_date: String = "") -> Dictionary:
+	if daily_director == null:
+		daily_director = DailyChallengeDirector.new()
+	var target_date := iso_date if iso_date != "" else DailyChallengeDirector.today_iso_date()
+	var challenge := daily_director.build_daily_challenge(target_date)
+	if challenge.is_empty():
+		return {}
+	start_rush()
+	is_daily_challenge = true
+	active_daily_date = target_date
+	apply_challenge_modifiers(challenge["params"])
+	drone.drain_scale = float(active_challenge_params.get("drain_scale_mult", 1.0))
+	return challenge
+
+func start_endless_streak() -> void:
+	if daily_director == null:
+		daily_director = DailyChallengeDirector.new()
+	start_rush()
+	is_endless_mode = true
+	var init_state := DailyChallengeDirector.start_endless_state()
+	rush_time_left = float(init_state["rush_time_left"])
+	streak = int(init_state["streak"])
+	endless_wave = int(init_state["wave"])
+	endless_best_streak = 1
+	_sightings_in_leg = 0
+
 func _pick_next_request() -> void:
 	if deliveries == 0:
 		current_req = items[0]
@@ -446,16 +506,27 @@ func _pick_next_request() -> void:
 	_say(REQUEST_QUOTES[current_req.item_id])
 
 func _step_rush(delta: float) -> void:
+	_rush_elapsed_s += delta
 	rush_time_left = maxf(0.0, rush_time_left - delta)
 	if rush_time_left <= 0.0:
 		phase = "over"
 		_land()
 		var best := upgrades.record_rush_finish(score, deliveries)
+		if daily_director != null:
+			if is_daily_challenge and active_daily_date != "":
+				daily_director.record_daily_run(active_daily_date, score, deliveries)
+			elif is_endless_mode:
+				daily_director.record_endless_run(score, deliveries, endless_best_streak, endless_wave)
 		sfx.play_delivery(true)
 		haptics.pulse_delivery(true)
 		rush_completed.emit({"score": score, "deliveries": deliveries, "bullseyes": rush_bullseyes, "is_new_best": best, "best_score": upgrades.best_rush_score})
 		return
-	panic_pct = minf(100.0, panic_pct + minf(1.8, 0.72 + deliveries * 0.12) * delta)
+	var panic_mult := float(active_challenge_params.get("panic_rate_mult", 1.0))
+	if is_endless_mode:
+		var ew := DailyChallengeDirector.endless_wave_params(deliveries, false)
+		endless_wave = int(ew["wave"])
+		panic_mult *= float(ew["panic_rate_scale"])
+	panic_pct = minf(100.0, panic_pct + minf(1.8, 0.72 + deliveries * 0.12) * panic_mult * delta)
 	outhouse.panic_level = panic_pct
 	if _panic_stage < 3 and panic_pct >= [45.0, 75.0, 90.0][_panic_stage]:
 		_say([PANIC_45_QUOTES, PANIC_75_QUOTES, PANIC_90_QUOTES][_panic_stage])
@@ -485,9 +556,18 @@ func _physics_process(delta: float) -> void:
 func _step_wind(delta: float) -> void:
 	_wind_timer -= delta
 	if _wind_timer <= 0.0:
-		_wind_timer = randf_range(3.5, 7.0)
+		var t_min := float(active_challenge_params.get("wind_timer_min", 3.5))
+		var t_max := float(active_challenge_params.get("wind_timer_max", 7.0))
+		_wind_timer = randf_range(t_min, t_max)
 		var turn := randf() * TAU
-		var strength := _wind_base * randf_range(0.55, 1.35)
+		if bool(active_challenge_params.get("crosswind_flip", false)) and _wind_target.length_squared() > 0.001:
+			var jitter_rad := deg_to_rad(float(active_challenge_params.get("crosswind_flip_jitter_deg", 25.0)))
+			turn = atan2(_wind_target.z, _wind_target.x) + PI + randf_range(-jitter_rad, jitter_rad)
+		var wind_mult := float(active_challenge_params.get("wind_mult", 1.0))
+		if is_endless_mode:
+			wind_mult *= float(DailyChallengeDirector.endless_wave_params(deliveries, false)["wind_scale"])
+		var peak_mult := float(active_challenge_params.get("gust_peak_mult", 1.35))
+		var strength := _wind_base * wind_mult * randf_range(0.55, peak_mult)
 		_wind_target = Vector3(cos(turn) * strength, 0.0, sin(turn) * strength)
 	drone.wind_vector = drone.wind_vector.lerp(_wind_target, delta * 0.7)
 
@@ -501,6 +581,9 @@ func _step_flight(delta: float) -> void:
 		_check_tricks()
 	if phase != "flying": return
 	if is_rush_mode:
+		if is_daily_challenge or is_endless_mode:
+			_step_sighting(delta)
+			_step_porch_sweep(delta)
 		_step_rush(delta)
 		return
 	_step_sighting(delta)
@@ -537,42 +620,80 @@ func _step_loose_item(delta: float) -> void:
 		it.respawn_to_table()
 		toast_requested.emit("That missed. There is another one on the porch table.", true)
 
+func _drone_pos() -> Vector3:
+	return drone.global_position if drone.is_inside_tree() else drone.position
+
+func _step_porch_sweep(delta: float) -> void:
+	if not bool(active_challenge_params.get("porch_sweep_enabled", false)):
+		return
+	var susp_per_s := float(active_challenge_params.get("porch_sweep_suspicion_per_s", 0.0))
+	if susp_per_s <= 0.0:
+		return
+	var deg_s := float(active_challenge_params.get("porch_sweep_deg_s", 48.0))
+	_porch_sweep_angle_deg = fposmod(_porch_sweep_angle_deg + deg_s * delta, 360.0)
+	if drone == null:
+		return
+	var dpos := _drone_pos()
+	var porch_origin := Vector2(0.0, -3.5)
+	var to_drone := Vector2(dpos.x - porch_origin.x, dpos.z - porch_origin.y)
+	var dist := to_drone.length()
+	if dist > 26.0 or dpos.y < BigDave.HIDDEN_BELOW_M:
+		return
+	var beam_rad := deg_to_rad(_porch_sweep_angle_deg)
+	var beam_dir := Vector2(sin(beam_rad), -cos(beam_rad))
+	if absf(rad_to_deg(to_drone.angle_to(beam_dir))) <= 18.0:
+		panic_pct = minf(100.0, panic_pct + susp_per_s * delta)
+
 func _step_sighting(delta: float) -> void:
-	if not throne.chapter["dave_watches"] or world == null: return
+	var challenge_watch := is_daily_challenge or is_endless_mode
+	if (not challenge_watch and not throne.chapter["dave_watches"]) or world == null: return
 	var dave := world.get_dave()
-	_seen_now = dave.can_see(drone.global_position)
+	if dave == null: return
+	var dpos := _drone_pos()
+	_seen_now = dave.can_see(dpos)
 	if not _seen_now:
 		_unseen_for += delta
-		var horiz := Vector2(drone.global_position.x - dave.global_position.x, drone.global_position.z - dave.global_position.z).length()
-		if horiz <= 5.0 and drone.global_position.y - dave.global_position.y < BigDave.HIDDEN_BELOW_M:
-			_low_pass_near_dave_s += delta
-			_low_pass_max_s = maxf(_low_pass_max_s, _low_pass_near_dave_s)
-			if not _low_pass_awarded and _low_pass_max_s >= 3.0:
-				_low_pass_awarded = true
-				_evaluate_and_toast_achievements(false, true)
-		else:
-			_low_pass_near_dave_s = 0.0
-		_dave_bark_cd -= delta
-		if _dave_bark_cd <= 0.0:
-			_dave_bark_cd = randf_range(16.0, 24.0)
-			var grill_dist := dave.global_position.distance_to(world.get_grill_position())
-			var pool_key := "grill_idle" if grill_dist < 3.5 else "patrol"
-			var pool: Array = StoryChapters.BIG_DAVE_BARKS.get(pool_key, [])
-			if not pool.is_empty():
-				toast_requested.emit(str(pool[randi() % pool.size()]), false)
+		if is_story_mode:
+			var horiz := Vector2(drone.global_position.x - dave.global_position.x, drone.global_position.z - dave.global_position.z).length()
+			if horiz <= 5.0 and drone.global_position.y - dave.global_position.y < BigDave.HIDDEN_BELOW_M:
+				_low_pass_near_dave_s += delta
+				_low_pass_max_s = maxf(_low_pass_max_s, _low_pass_near_dave_s)
+				if not _low_pass_awarded and _low_pass_max_s >= 3.0:
+					_low_pass_awarded = true
+					_evaluate_and_toast_achievements(false, true)
+			else:
+				_low_pass_near_dave_s = 0.0
+			_dave_bark_cd -= delta
+			if _dave_bark_cd <= 0.0:
+				_dave_bark_cd = randf_range(16.0, 24.0)
+				var grill_dist := dave.global_position.distance_to(world.get_grill_position())
+				var pool_key := "grill_idle" if grill_dist < 3.5 else "patrol"
+				var pool: Array = StoryChapters.BIG_DAVE_BARKS.get(pool_key, [])
+				if not pool.is_empty():
+					toast_requested.emit(str(pool[randi() % pool.size()]), false)
 		return
 	_low_pass_near_dave_s = 0.0
-	if _unseen_for >= FORGET_SECONDS:
-		throne.times_seen += 1
+	var forget_s := float(active_challenge_params.get("forget_seconds", FORGET_SECONDS))
+	if _unseen_for >= forget_s:
 		_drone_sightings += 1
-		_alert_buzz()
-		throne.add_inlaw_suspicion(SIGHTING)
-		var spot_pool: Array = StoryChapters.BIG_DAVE_BARKS.get("drone_spotted", [])
-		if not spot_pool.is_empty():
-			toast_requested.emit(str(spot_pool[randi() % spot_pool.size()]), true)
-		_dave_bark_cd = 14.0
+		_sightings_in_leg += 1
+		if sfx != null and haptics != null:
+			_alert_buzz()
+		if is_story_mode:
+			throne.times_seen += 1
+			throne.add_inlaw_suspicion(SIGHTING)
+			var spot_pool: Array = StoryChapters.BIG_DAVE_BARKS.get("drone_spotted", [])
+			if not spot_pool.is_empty():
+				toast_requested.emit(str(spot_pool[randi() % spot_pool.size()]), true)
+			_dave_bark_cd = 14.0
+		else:
+			panic_pct = minf(100.0, panic_pct + SIGHTING * 0.5)
 	_unseen_for = 0.0
-	throne.add_inlaw_suspicion(SIGHTING_PER_SECOND * delta)
+	var sighting_mult := float(active_challenge_params.get("sighting_per_second_mult", 1.0))
+	if is_story_mode:
+		throne.add_inlaw_suspicion(SIGHTING_PER_SECOND * sighting_mult * delta)
+	else:
+		panic_pct = minf(100.0, panic_pct + SIGHTING_PER_SECOND * sighting_mult * 0.25 * delta)
 
 func _check_tricks() -> void:
 	var p := drone.global_position
@@ -591,12 +712,13 @@ func _trick(id: String) -> void:
 	if _tricks_done.has(id): return
 	_tricks_done[id] = true
 	var t: Array = TRICKS[id]
-	if is_rush_mode: score += t[1]
+	var trick_pts := int(round(float(t[1]) * float(active_challenge_params.get("tricks_points_mult", 1.0))))
+	if is_rush_mode: score += trick_pts
 	if id == "gnome": audio.play_gnome_clatter()
 	else: sfx.play_stunt()
 	haptics.pulse_stunt()
 	if is_rush_mode or t[2] > 0.0:
-		stunt_triggered.emit(t[0], "+%d" % t[1], UiLook.GOLD)
+		stunt_triggered.emit(t[0], "+%d" % trick_pts, UiLook.GOLD)
 	if is_story_mode and t[2] > 0.0:
 		throne.add_inlaw_suspicion(t[2])
 	elif is_rush_mode and _stunt_chatter_cd <= 0.0:
@@ -665,11 +787,27 @@ func _on_payload_landed(item: PayloadItem, through_moon: bool, where: String) ->
 		drone.reset_to_pad.call_deferred()
 		throne.on_supply_delivered(through_moon)
 		return
-	var points := (300 + int((100.0 - panic_pct) * 5.0) + int(item.integrity * 2.0) + (200 if _run_timer < 11.0 else 0)) * (2 if through_moon else 1) * streak
+	var base_pts := 300 + int((100.0 - panic_pct) * 5.0) + int(item.integrity * 2.0) + (200 if _run_timer < 11.0 else 0)
+	var points: int
+	var time_bonus: float
+	if not active_challenge_params.is_empty():
+		var elapsed_since_prev := (_rush_elapsed_s - _last_delivery_elapsed_s) if _last_delivery_elapsed_s >= 0.0 else -1.0
+		var eval := DailyChallengeDirector.evaluate_delivery_scoring(
+			active_challenge_params, base_pts, through_moon, streak, elapsed_since_prev, _sightings_in_leg, _tricks_done.size()
+		)
+		points = int(eval["points"])
+		time_bonus = float(eval["time_bonus_s"])
+		streak = int(eval["next_streak"])
+	else:
+		points = base_pts * (2 if through_moon else 1) * streak
+		time_bonus = float(DailyChallengeDirector.endless_wave_params(deliveries, through_moon)["delivery_time_bonus"]) if is_endless_mode else (14.0 if through_moon else 8.0)
+		streak = mini(5, streak + 1)
 	score += points
 	deliveries += 1
-	streak = mini(5, streak + 1)
-	rush_time_left += 14.0 if through_moon else 8.0
+	endless_best_streak = maxi(endless_best_streak, streak)
+	_last_delivery_elapsed_s = _rush_elapsed_s
+	_sightings_in_leg = 0
+	rush_time_left += time_bonus
 	if through_moon: rush_bullseyes += 1
 	drone.battery_pct = minf(100.0, drone.battery_pct + 25.0)
 	upgrades.record_delivery(score, streak, _run_timer)
@@ -688,6 +826,8 @@ func _on_item_ruined(item: PayloadItem, reason: String) -> void:
 
 func _on_battery_depleted() -> void:
 	if phase != "flying": return
+	if is_endless_mode or is_daily_challenge:
+		streak = 1
 	drone.battery_pct = 60.0
 	drone.reset_to_pad()
 	toast_requested.emit("The battery died. I walked it back to its pad.", true)
