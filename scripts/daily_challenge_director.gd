@@ -92,14 +92,13 @@ static func is_valid_iso_date(iso_date: String) -> bool:
 		return false
 	if iso_date[4] != "-" or iso_date[7] != "-":
 		return false
-	var y_str := iso_date.substr(0, 4)
-	var m_str := iso_date.substr(5, 2)
-	var d_str := iso_date.substr(8, 2)
-	if not (y_str.is_valid_int() and m_str.is_valid_int() and d_str.is_valid_int()):
-		return false
-	var y := int(y_str)
-	var m := int(m_str)
-	var d := int(d_str)
+	for idx in [0, 1, 2, 3, 5, 6, 8, 9]:
+		var code := iso_date.unicode_at(idx)
+		if code < 48 or code > 57:
+			return false
+	var y := int(iso_date.substr(0, 4))
+	var m := int(iso_date.substr(5, 2))
+	var d := int(iso_date.substr(8, 2))
 	if y < 1970 or y > 9999 or m < 1 or m > 12:
 		return false
 	return d >= 1 and d <= days_in_month(y, m)
@@ -492,15 +491,16 @@ func record_daily_run(iso_date: String, run_score: int, run_deliveries: int) -> 
 
 	if cleared_now:
 		var last_clear := str(daily.get("last_clear_date", ""))
-		if last_clear == iso_date:
-			# Same-day replay: keep current_daily_streak unchanged.
-			pass
-		elif is_consecutive_day(last_clear, iso_date):
-			daily["current_daily_streak"] = int(daily.get("current_daily_streak", 0)) + 1
-		else:
-			daily["current_daily_streak"] = 1
-		daily["last_clear_date"] = iso_date
-		daily["best_daily_streak"] = maxi(int(daily.get("best_daily_streak", 0)), int(daily["current_daily_streak"]))
+		if last_clear == "" or iso_date >= last_clear:
+			if last_clear == iso_date:
+				# Same-day replay: keep current_daily_streak unchanged.
+				pass
+			elif is_consecutive_day(last_clear, iso_date):
+				daily["current_daily_streak"] = int(daily.get("current_daily_streak", 0)) + 1
+			else:
+				daily["current_daily_streak"] = 1
+			daily["last_clear_date"] = iso_date
+			daily["best_daily_streak"] = maxi(int(daily.get("best_daily_streak", 0)), int(daily["current_daily_streak"]))
 
 	daily["history"] = _prune_history(history)
 	data["daily"] = daily

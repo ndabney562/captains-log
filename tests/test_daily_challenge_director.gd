@@ -4,6 +4,15 @@ extends SceneTree
 
 const DailyDirectorScript := preload("res://scripts/daily_challenge_director.gd")
 const BigDaveScript := preload("res://scripts/big_dave.gd")
+const MissionDirectorScript := preload("res://scripts/mission_director.gd")
+const ThroneScript := preload("res://scripts/throne_room_controller.gd")
+const DroneScript := preload("res://scripts/drone_controller.gd")
+const WorldScript := preload("res://scripts/homestead_world_builder.gd")
+
+class MockWorld extends WorldScript:
+	var _mock_dave: BigDave
+	func get_dave() -> BigDave:
+		return _mock_dave
 
 var passed := 0
 var failed := 0
@@ -46,6 +55,7 @@ func _init() -> void:
 	ok(is_equal_approx(float(c1["score_mult"]), float(c2["score_mult"])), "TC-01: identical score_mult across instances")
 	ok(d1.build_daily_challenge("2027-02-29").is_empty(), "TC-01: rejects invalid calendar date 2027-02-29")
 	ok(d1.build_daily_challenge("not-a-date").is_empty(), "TC-01: rejects malformed date string")
+	ok(d1.build_daily_challenge("2027-+1-+5").is_empty(), "TC-01: rejects leading '+' sign in ISO date")
 
 	# TC-02: Distinct Dates & Zero Conflict Violations across 30 consecutive dates
 	var all_valid := true
@@ -127,6 +137,47 @@ func _init() -> void:
 	var s4: Dictionary = d1.record_daily_run("2027-01-04", 1500, 3)
 	ok(int(s4["daily"]["current_daily_streak"]) == 1 and int(s4["daily"]["best_daily_streak"]) == 2,
 		"TC-07: gap to 2027-01-04 resets current_daily_streak=1 while keeping best_daily_streak=2")
+	var s5: Dictionary = d1.record_daily_run("2027-01-05", 1600, 3)
+	var s_hist: Dictionary = d1.record_daily_run("2027-01-03", 1900, 4)
+	ok(int(s5["daily"]["current_daily_streak"]) == 2 and int(s_hist["daily"]["current_daily_streak"]) == 2 and str(s_hist["daily"]["last_clear_date"]) == "2027-01-05",
+		"TC-07b: clearing older historical date does not clobber newer active streak or last_clear_date")
+
+	# TC-09: MissionDirector Daily Challenge sighting + porch sweep integration (P1 regression guard)
+	var md = MissionDirectorScript.new()
+	var mock_world := MockWorld.new()
+	var mock_dave = BigDaveScript.new()
+	mock_world._mock_dave = mock_dave
+	var mock_drone = DroneScript.new()
+	var mock_throne = ThroneScript.new()
+	mock_throne.chapter = {"dave_watches": false}
+	mock_dave.position = Vector3(0.0, 0.0, 0.0)
+	mock_dave.rotation.y = 0.0
+	mock_drone.position = Vector3(0.0, 4.0, 8.0) # directly in front of BigDave (sin 0, cos 0 = +Z) above HIDDEN_BELOW_M
+	md.world = mock_world
+	md.drone = mock_drone
+	md.throne = mock_throne
+	md.is_story_mode = false
+	md.is_rush_mode = true
+	md.is_daily_challenge = true
+	md.active_challenge_params = d1.aggregate_modifiers(["porch_sweep_fast", "ghost_delivery"])
+	md._unseen_for = 10.0
+	md._sightings_in_leg = 0
+	md.panic_pct = 10.0
+	md._step_sighting(0.5)
+	ok(md._sightings_in_leg == 1, "TC-09: Daily Challenge _step_sighting increments _sightings_in_leg when Dave sees drone")
+	ok(mock_throne.times_seen == 0, "TC-09: Daily Challenge sighting does not mutate story throne.times_seen")
+	ok(md.panic_pct > 10.0, "TC-09: Daily Challenge sighting adds panic_pct")
+	var panic_before_sweep: float = md.panic_pct
+	md._porch_sweep_angle_deg = 0.0
+	mock_drone.position = Vector3(0.0, 4.0, -10.0) # directly along -Z beam from porch (0, -3.5)
+	md._step_porch_sweep(0.1)
+	ok(md._porch_sweep_angle_deg > 0.0 and md.panic_pct > panic_before_sweep,
+		"TC-09: porch_sweep_fast steps beam angle and adds panic when drone enters sweep cone")
+	md.free()
+	mock_world.free()
+	mock_dave.free()
+	mock_drone.free()
+	mock_throne.free()
 
 	# TC-08: Save/Load Round-Trip, 60-Day Pruning & Corrupt JSON Fallback
 	d1.record_endless_run(9850, 14, 7, 5)

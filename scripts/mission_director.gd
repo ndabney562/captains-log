@@ -211,7 +211,9 @@ func _connect_hud() -> void:
 	hud.rush_chosen.connect(start_rush)
 	hud.log_closed.connect(func() -> void: begin_chapter(chapter_i))
 	hud.retry_chosen.connect(func() -> void:
-		if is_rush_mode: start_rush()
+		if is_daily_challenge: start_daily_challenge(active_daily_date)
+		elif is_endless_mode: start_endless_streak()
+		elif is_rush_mode: start_rush()
 		else: begin_chapter(chapter_i))
 	hud.next_chosen.connect(_on_next)
 	hud.upgrade_chosen.connect(func(i: int) -> void:
@@ -579,6 +581,9 @@ func _step_flight(delta: float) -> void:
 		_check_tricks()
 	if phase != "flying": return
 	if is_rush_mode:
+		if is_daily_challenge or is_endless_mode:
+			_step_sighting(delta)
+			_step_porch_sweep(delta)
 		_step_rush(delta)
 		return
 	_step_sighting(delta)
@@ -615,45 +620,80 @@ func _step_loose_item(delta: float) -> void:
 		it.respawn_to_table()
 		toast_requested.emit("That missed. There is another one on the porch table.", true)
 
+func _drone_pos() -> Vector3:
+	return drone.global_position if drone.is_inside_tree() else drone.position
+
+func _step_porch_sweep(delta: float) -> void:
+	if not bool(active_challenge_params.get("porch_sweep_enabled", false)):
+		return
+	var susp_per_s := float(active_challenge_params.get("porch_sweep_suspicion_per_s", 0.0))
+	if susp_per_s <= 0.0:
+		return
+	var deg_s := float(active_challenge_params.get("porch_sweep_deg_s", 48.0))
+	_porch_sweep_angle_deg = fposmod(_porch_sweep_angle_deg + deg_s * delta, 360.0)
+	if drone == null:
+		return
+	var dpos := _drone_pos()
+	var porch_origin := Vector2(0.0, -3.5)
+	var to_drone := Vector2(dpos.x - porch_origin.x, dpos.z - porch_origin.y)
+	var dist := to_drone.length()
+	if dist > 26.0 or dpos.y < BigDave.HIDDEN_BELOW_M:
+		return
+	var beam_rad := deg_to_rad(_porch_sweep_angle_deg)
+	var beam_dir := Vector2(sin(beam_rad), -cos(beam_rad))
+	if absf(rad_to_deg(to_drone.angle_to(beam_dir))) <= 18.0:
+		panic_pct = minf(100.0, panic_pct + susp_per_s * delta)
+
 func _step_sighting(delta: float) -> void:
-	if not throne.chapter["dave_watches"] or world == null: return
+	var challenge_watch := is_daily_challenge or is_endless_mode
+	if (not challenge_watch and not throne.chapter["dave_watches"]) or world == null: return
 	var dave := world.get_dave()
-	_seen_now = dave.can_see(drone.global_position)
+	if dave == null: return
+	var dpos := _drone_pos()
+	_seen_now = dave.can_see(dpos)
 	if not _seen_now:
 		_unseen_for += delta
-		var horiz := Vector2(drone.global_position.x - dave.global_position.x, drone.global_position.z - dave.global_position.z).length()
-		if horiz <= 5.0 and drone.global_position.y - dave.global_position.y < BigDave.HIDDEN_BELOW_M:
-			_low_pass_near_dave_s += delta
-			_low_pass_max_s = maxf(_low_pass_max_s, _low_pass_near_dave_s)
-			if not _low_pass_awarded and _low_pass_max_s >= 3.0:
-				_low_pass_awarded = true
-				_evaluate_and_toast_achievements(false, true)
-		else:
-			_low_pass_near_dave_s = 0.0
-		_dave_bark_cd -= delta
-		if _dave_bark_cd <= 0.0:
-			_dave_bark_cd = randf_range(16.0, 24.0)
-			var grill_dist := dave.global_position.distance_to(world.get_grill_position())
-			var pool_key := "grill_idle" if grill_dist < 3.5 else "patrol"
-			var pool: Array = StoryChapters.BIG_DAVE_BARKS.get(pool_key, [])
-			if not pool.is_empty():
-				toast_requested.emit(str(pool[randi() % pool.size()]), false)
+		if is_story_mode:
+			var horiz := Vector2(drone.global_position.x - dave.global_position.x, drone.global_position.z - dave.global_position.z).length()
+			if horiz <= 5.0 and drone.global_position.y - dave.global_position.y < BigDave.HIDDEN_BELOW_M:
+				_low_pass_near_dave_s += delta
+				_low_pass_max_s = maxf(_low_pass_max_s, _low_pass_near_dave_s)
+				if not _low_pass_awarded and _low_pass_max_s >= 3.0:
+					_low_pass_awarded = true
+					_evaluate_and_toast_achievements(false, true)
+			else:
+				_low_pass_near_dave_s = 0.0
+			_dave_bark_cd -= delta
+			if _dave_bark_cd <= 0.0:
+				_dave_bark_cd = randf_range(16.0, 24.0)
+				var grill_dist := dave.global_position.distance_to(world.get_grill_position())
+				var pool_key := "grill_idle" if grill_dist < 3.5 else "patrol"
+				var pool: Array = StoryChapters.BIG_DAVE_BARKS.get(pool_key, [])
+				if not pool.is_empty():
+					toast_requested.emit(str(pool[randi() % pool.size()]), false)
 		return
 	_low_pass_near_dave_s = 0.0
 	var forget_s := float(active_challenge_params.get("forget_seconds", FORGET_SECONDS))
 	if _unseen_for >= forget_s:
-		throne.times_seen += 1
 		_drone_sightings += 1
 		_sightings_in_leg += 1
-		_alert_buzz()
-		throne.add_inlaw_suspicion(SIGHTING)
-		var spot_pool: Array = StoryChapters.BIG_DAVE_BARKS.get("drone_spotted", [])
-		if not spot_pool.is_empty():
-			toast_requested.emit(str(spot_pool[randi() % spot_pool.size()]), true)
-		_dave_bark_cd = 14.0
+		if sfx != null and haptics != null:
+			_alert_buzz()
+		if is_story_mode:
+			throne.times_seen += 1
+			throne.add_inlaw_suspicion(SIGHTING)
+			var spot_pool: Array = StoryChapters.BIG_DAVE_BARKS.get("drone_spotted", [])
+			if not spot_pool.is_empty():
+				toast_requested.emit(str(spot_pool[randi() % spot_pool.size()]), true)
+			_dave_bark_cd = 14.0
+		else:
+			panic_pct = minf(100.0, panic_pct + SIGHTING * 0.5)
 	_unseen_for = 0.0
 	var sighting_mult := float(active_challenge_params.get("sighting_per_second_mult", 1.0))
-	throne.add_inlaw_suspicion(SIGHTING_PER_SECOND * sighting_mult * delta)
+	if is_story_mode:
+		throne.add_inlaw_suspicion(SIGHTING_PER_SECOND * sighting_mult * delta)
+	else:
+		panic_pct = minf(100.0, panic_pct + SIGHTING_PER_SECOND * sighting_mult * 0.25 * delta)
 
 func _check_tricks() -> void:
 	var p := drone.global_position
