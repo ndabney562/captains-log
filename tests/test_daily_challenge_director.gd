@@ -223,7 +223,7 @@ func _init() -> void:
 
 	hud.show_title(0)
 	await process_frame
-	hud._page_opened_ms = 0
+	hud._page_opened_ms = Time.get_ticks_msec() - 1000
 	var daily_btn := hud._page.find_child("DailyButton", true, false) as Button
 	var endless_btn := hud._page.find_child("EndlessButton", true, false) as Button
 	ok(daily_btn != null and endless_btn != null, "TC-10: title screen exposes DailyButton and EndlessButton")
@@ -238,7 +238,7 @@ func _init() -> void:
 		"mode": "daily", "daily_streak": 3, "modifiers": ["Gust Alley", "Eagle-Eye Dave", "Ghost Delivery"],
 	})
 	await process_frame
-	hud._page_opened_ms = 0
+	hud._page_opened_ms = Time.get_ticks_msec() - 1000
 	var again_btn := hud._page.find_child("AgainButton", true, false) as Button
 	ok(again_btn != null, "TC-10: show_rush_end exposes AgainButton")
 	if again_btn != null:
@@ -270,6 +270,12 @@ func _init() -> void:
 	ok(first_title != "" and summary_txt.contains(first_title) and not summary_txt.contains(first_id),
 		"TC-10b: _challenge_hud_summary renders human-readable card title '%s' (not raw id '%s')" % [first_title, first_id])
 	md_hud.free()
+
+	# TC-10c: Expired daily streak reports 0 when a calendar day was missed before a failed run
+	var streak_save := {"current_daily_streak": 2, "last_clear_date": "2027-01-02"}
+	ok(DailyChallengeDirector.active_daily_streak(streak_save, "2027-01-02") == 2, "TC-10c: same-day streak stays 2")
+	ok(DailyChallengeDirector.active_daily_streak(streak_save, "2027-01-03") == 2, "TC-10c: consecutive-day streak stays 2")
+	ok(DailyChallengeDirector.active_daily_streak(streak_save, "2027-01-04") == 0, "TC-10c: missed day expires displayed streak to 0")
 
 	print("daily_challenge_director_tests: ", "PASS (%d passed)" % passed if failed == 0 else "FAIL (%d failed, %d passed)" % [failed, passed])
 	quit(0 if failed == 0 else 1)

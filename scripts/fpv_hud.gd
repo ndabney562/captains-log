@@ -329,11 +329,33 @@ func update_telemetry(s: Dictionary) -> void:
 		_tip.text = str(s.get("tip", ""))
 		_tip.visible = not _tip.text.is_empty()
 		var challenge_summary := str(s.get("challenge_summary", ""))
+		var compact_portrait := not _wide() and _screen().y > 0.0 and _screen().y < 520.0
 		_challenge_label.text = challenge_summary
+		_challenge_label.max_lines_visible = 1 if compact_portrait else -1
 		_challenge_label.visible = not challenge_summary.is_empty()
 		_tip_box.visible = _tip.visible or _challenge_label.visible
 		if not _wide() and _flight_low != null:
-			_flight_low.offset_top = 256.0 if _challenge_label.visible else 212.0
+			if compact_portrait:
+				_tip.custom_minimum_size.x = 100.0
+				_challenge_label.custom_minimum_size.x = 100.0
+				_tip_box.position = Vector2(8.0, 8.0)
+				_tip_box.size = Vector2.ZERO
+				_rush_label.add_theme_font_size_override("font_size", 22)
+				_rush_label.offset_top = 56.0
+				_goal.add_theme_font_size_override("normal_font_size", 17)
+				_line.add_theme_font_size_override("font_size", 15)
+				_flight_low.add_theme_constant_override("separation", 2)
+				_flight_low.offset_top = 92.0
+			else:
+				_tip.custom_minimum_size.x = 222.0
+				_challenge_label.custom_minimum_size.x = 222.0
+				_tip_box.position = Vector2(EDGE, 136.0)
+				_rush_label.add_theme_font_size_override("font_size", 54)
+				_rush_label.offset_top = 58.0
+				_goal.add_theme_font_size_override("normal_font_size", 22)
+				_line.add_theme_font_size_override("font_size", 18)
+				_flight_low.add_theme_constant_override("separation", 8)
+				_flight_low.offset_top = 264.0 if _challenge_label.visible else 212.0
 		_colour(_tip, UiLook.ALERT if s.get("alert", false) else UiLook.WHITE)
 		_rush_label.visible = rush
 		if rush: _rush_label.text = StoryChapters.clock(ceilf(float(s.get("rush_time", 0.0))))

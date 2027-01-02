@@ -452,7 +452,7 @@ func _evaluate_and_toast_achievements(won_now: bool, emit_toast: bool = true) ->
 
 # ---- the 90-second rush ---------------------------------------------------------------------------------------
 
-func start_rush() -> void:
+func start_rush(show_hint: bool = true) -> void:
 	clear_challenge_modifiers()
 	is_story_mode = false
 	is_rush_mode = true
@@ -468,7 +468,8 @@ func start_rush() -> void:
 	hud.close_page()
 	_pick_next_request()
 	_take_off()
-	toast_requested.emit("Deliveries add 8 seconds. Through the moon adds 14.", false)
+	if show_hint:
+		toast_requested.emit("Deliveries add 8 seconds. Through the moon adds 14.", false)
 
 func start_daily_challenge(iso_date: String = "") -> Dictionary:
 	if daily_director == null:
@@ -477,7 +478,7 @@ func start_daily_challenge(iso_date: String = "") -> Dictionary:
 	var challenge := daily_director.build_daily_challenge(target_date)
 	if challenge.is_empty():
 		return {}
-	start_rush()
+	start_rush(false)
 	is_daily_challenge = true
 	active_daily_date = target_date
 	active_daily_cards.clear()
@@ -486,12 +487,15 @@ func start_daily_challenge(iso_date: String = "") -> Dictionary:
 			active_daily_cards.append(c)
 	apply_challenge_modifiers(challenge["params"])
 	drone.drain_scale = float(active_challenge_params.get("drain_scale_mult", 1.0))
+	var std_s := int(round(float(active_challenge_params.get("standard_time_bonus_s", 8.0))))
+	var moon_s := int(round(float(active_challenge_params.get("moon_time_bonus_s", 14.0))))
+	toast_requested.emit("Daily Challenge: deliveries add %ds. Through the moon adds %ds." % [std_s, moon_s], false)
 	return challenge
 
 func start_endless_streak() -> void:
 	if daily_director == null:
 		daily_director = DailyChallengeDirector.new()
-	start_rush()
+	start_rush(false)
 	is_endless_mode = true
 	var init_state := DailyChallengeDirector.start_endless_state()
 	rush_time_left = float(init_state["rush_time_left"])
@@ -499,6 +503,7 @@ func start_endless_streak() -> void:
 	endless_wave = int(init_state["wave"])
 	endless_best_streak = 1
 	_sightings_in_leg = 0
+	toast_requested.emit("Endless Streak: deliveries add time, shrinking each wave.", false)
 
 func _pick_next_request() -> void:
 	if deliveries == 0:
@@ -528,7 +533,7 @@ func _step_rush(delta: float) -> void:
 			var had_prior := prior_hist.has(active_daily_date)
 			var prior_best := int((prior_hist.get(active_daily_date, {}) as Dictionary).get("best_score", 0))
 			var saved := daily_director.record_daily_run(active_daily_date, score, deliveries)
-			daily_streak = int((saved.get("daily", {}) as Dictionary).get("current_daily_streak", 0))
+			daily_streak = DailyChallengeDirector.active_daily_streak(saved.get("daily", {}) as Dictionary, active_daily_date)
 			best = (not had_prior and score > 0) or score > prior_best
 			best_score = maxi(prior_best, score)
 		elif is_endless_mode and daily_director != null:
