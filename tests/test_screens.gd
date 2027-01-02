@@ -73,6 +73,8 @@ func _initialize() -> void:
 			"title": hud.show_title.bind(1), "chapters": hud.show_chapters.bind(4), "settings": hud.show_settings.bind(hud.show_title.bind(1)),
 			"upgrades": hud.show_upgrades.bind({"waterproof": true}),
 			"rush end": hud.show_rush_end.bind({"score": 12450, "deliveries": 7, "bullseyes": 2, "is_new_best": false, "best_score": 14000}),
+			"daily end": hud.show_rush_end.bind({"score": 5200, "deliveries": 4, "bullseyes": 1, "is_new_best": true, "best_score": 5200, "mode": "daily", "cleared": true, "daily_streak": 4, "modifiers": ["Dead Calm, Heavy Cargo", "Sweeping Porch Floodlight", "Zero-Sighting Stealth Bonus"]}),
+			"endless end": hud.show_rush_end.bind({"score": 9850, "deliveries": 14, "bullseyes": 5, "is_new_best": true, "best_score": 9850, "mode": "endless", "endless_wave": 5, "endless_best_streak": 5}),
 			"pause": hud._pause_page}
 		for i in StoryChapters.count():
 			var later := ""
@@ -105,6 +107,11 @@ func _initialize() -> void:
 				touch_hud.force_show(false)
 				for f in 2: await process_frame
 				look("%s waiting for %s" % [size, e["item"]], root, screen)
+		hud.update_telemetry(play.merged({"phase": "flying", "rush": true, "rush_time": 45.0, "goal": "Get the *toilet paper* to the outhouse.", "tip": "1200 points   ×3", "challenge_summary": "Daily · ×1.85\nDead Calm, Heavy Cargo · Sweeping Porch Floodlight · Zero-Sighting Stealth Bonus", "alert": false, "goal_pos": Vector3.ZERO}))
+		touch_hud.force_show(hud.touch)
+		for f in 2: await process_frame
+		look("%s flying daily challenge" % size, root, screen)
+		touch_hud.force_show(false)
 		hud.update_telemetry(play.merged({"phase": "outhouse", "strain": 50.0, "pushing": true}))
 		for f in 2: await process_frame
 		look("%s pushing" % size, root, screen)

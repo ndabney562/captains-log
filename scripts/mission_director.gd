@@ -519,26 +519,42 @@ func _step_rush(delta: float) -> void:
 	if rush_time_left <= 0.0:
 		phase = "over"
 		_land()
-		var best := upgrades.record_rush_finish(score, deliveries)
+		var best := false
+		var best_score := score
 		var daily_streak := 0
-		if daily_director != null:
-			if is_daily_challenge and active_daily_date != "":
-				var saved := daily_director.record_daily_run(active_daily_date, score, deliveries)
-				daily_streak = int((saved.get("daily", {}) as Dictionary).get("current_daily_streak", 0))
-			elif is_endless_mode:
-				daily_director.record_endless_run(score, deliveries, endless_best_streak, endless_wave)
+		if is_daily_challenge and active_daily_date != "" and daily_director != null:
+			var prior_save := daily_director.load_save()
+			var prior_hist: Dictionary = (prior_save.get("daily", {}) as Dictionary).get("history", {})
+			var had_prior := prior_hist.has(active_daily_date)
+			var prior_best := int((prior_hist.get(active_daily_date, {}) as Dictionary).get("best_score", 0))
+			var saved := daily_director.record_daily_run(active_daily_date, score, deliveries)
+			daily_streak = int((saved.get("daily", {}) as Dictionary).get("current_daily_streak", 0))
+			best = (not had_prior and score > 0) or score > prior_best
+			best_score = maxi(prior_best, score)
+		elif is_endless_mode and daily_director != null:
+			var prior_save := daily_director.load_save()
+			var prior_endless: Dictionary = prior_save.get("endless", {})
+			var prior_best := int(prior_endless.get("best_score", 0))
+			var had_prior := int(prior_endless.get("total_runs", 0)) > 0
+			daily_director.record_endless_run(score, deliveries, endless_best_streak, endless_wave)
+			best = (not had_prior and score > 0) or score > prior_best
+			best_score = maxi(prior_best, score)
+		else:
+			best = upgrades.record_rush_finish(score, deliveries)
+			best_score = upgrades.best_rush_score
 		sfx.play_delivery(true)
 		haptics.pulse_delivery(true)
 		var mod_titles: Array[String] = []
 		for c in active_daily_cards:
-			mod_titles.append(str(c.get("name", c.get("id", ""))))
+			mod_titles.append(str(c.get("title", c.get("name", c.get("id", "")))))
 		rush_completed.emit({
 			"score": score,
 			"deliveries": deliveries,
 			"bullseyes": rush_bullseyes,
 			"is_new_best": best,
-			"best_score": upgrades.best_rush_score,
+			"best_score": best_score,
 			"mode": "daily" if is_daily_challenge else ("endless" if is_endless_mode else "rush"),
+			"cleared": deliveries >= DailyChallengeDirector.DAILY_CLEAR_DELIVERIES,
 			"daily_streak": daily_streak,
 			"endless_wave": endless_wave,
 			"endless_best_streak": endless_best_streak,
@@ -768,7 +784,7 @@ func _challenge_hud_summary() -> String:
 	if is_daily_challenge:
 		var names := PackedStringArray()
 		for c in active_daily_cards:
-			names.append(str(c.get("name", c.get("id", ""))))
+			names.append(str(c.get("title", c.get("name", c.get("id", "")))))
 		var mult := float(active_challenge_params.get("daily_score_mult", 1.0))
 		var head := "Daily · ×%.2f" % mult
 		return "%s\n%s" % [head, " · ".join(names)] if not names.is_empty() else head

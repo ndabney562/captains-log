@@ -48,6 +48,7 @@ var _line_left := 0.0
 var _tip_box: PanelContainer
 var _tip: Label
 var _challenge_label: Label
+var _flight_low: VBoxContainer
 var _meters: VBoxContainer
 var _bars := {}
 var _arrow: Polygon2D
@@ -161,6 +162,7 @@ func _build_flight() -> void:
 	# The line and the goal stand on each other, between the thumbs: the stick on one side, Drop on the other.
 	var w := minf(484, _screen().x - (368.0 if _wide() else 2 * EDGE))
 	var low := UiLook.column(8)
+	_flight_low = low
 	low.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
 	low.offset_left = -w * 0.5 - (20 if _wide() else 0)
 	low.offset_right = w * 0.5 - (20 if _wide() else 0)
@@ -325,10 +327,13 @@ func update_telemetry(s: Dictionary) -> void:
 		var goal := UiLook.star_code(str(s.get("goal", "")))
 		if _goal.text != goal: _goal.text = goal
 		_tip.text = str(s.get("tip", ""))
+		_tip.visible = not _tip.text.is_empty()
 		var challenge_summary := str(s.get("challenge_summary", ""))
 		_challenge_label.text = challenge_summary
 		_challenge_label.visible = not challenge_summary.is_empty()
-		_tip_box.visible = not _tip.text.is_empty() or _challenge_label.visible
+		_tip_box.visible = _tip.visible or _challenge_label.visible
+		if not _wide() and _flight_low != null:
+			_flight_low.offset_top = 256.0 if _challenge_label.visible else 212.0
 		_colour(_tip, UiLook.ALERT if s.get("alert", false) else UiLook.WHITE)
 		_rush_label.visible = rush
 		if rush: _rush_label.text = StoryChapters.clock(ceilf(float(s.get("rush_time", 0.0))))
@@ -695,7 +700,8 @@ func show_rush_end(info: Dictionary) -> void:
 	_open("rush_end", show_rush_end.bind(info))
 	var v := _band()
 	var mode := str(info.get("mode", "rush"))
-	var heading_text := "Daily complete" if mode == "daily" else ("Endless over" if mode == "endless" else "Time's up")
+	var daily_cleared := bool(info.get("cleared", int(info.get("deliveries", 0)) >= DailyChallengeDirector.DAILY_CLEAR_DELIVERIES))
+	var heading_text := ("Daily cleared" if daily_cleared else "Daily over") if mode == "daily" else ("Endless over" if mode == "endless" else "Time's up")
 	v.add_child(_heading(heading_text))
 	v.add_child(UiLook.words("New best!" if info["is_new_best"] else "Best so far: %d" % info["best_score"], 21, true))
 	v.add_child(_centred(UiLook.wrapped("%d points   ·   %d deliveries   ·   %d through the moon" % [info["score"], info["deliveries"], info["bullseyes"]], 18, _measure())))

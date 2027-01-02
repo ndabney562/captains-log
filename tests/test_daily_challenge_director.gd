@@ -253,5 +253,23 @@ func _init() -> void:
 	hud.free()
 	await process_frame
 
+	# TC-10b: MissionDirector._challenge_hud_summary uses human-readable card titles (not raw snake_case IDs)
+	var md_hud := MissionDirector.new()
+	md_hud.daily_director = d1
+	var daily_built := d1.build_daily_challenge("2027-01-01")
+	md_hud.is_daily_challenge = true
+	md_hud.active_daily_date = "2027-01-01"
+	md_hud.active_challenge_params = daily_built["params"]
+	md_hud.active_daily_cards.clear()
+	for c in daily_built["cards"]:
+		md_hud.active_daily_cards.append(c)
+	var summary_txt := md_hud._challenge_hud_summary()
+	var first_card: Dictionary = daily_built["cards"][0]
+	var first_title := str(first_card.get("title", ""))
+	var first_id := str(first_card.get("id", ""))
+	ok(first_title != "" and summary_txt.contains(first_title) and not summary_txt.contains(first_id),
+		"TC-10b: _challenge_hud_summary renders human-readable card title '%s' (not raw id '%s')" % [first_title, first_id])
+	md_hud.free()
+
 	print("daily_challenge_director_tests: ", "PASS (%d passed)" % passed if failed == 0 else "FAIL (%d failed, %d passed)" % [failed, passed])
 	quit(0 if failed == 0 else 1)
