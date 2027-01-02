@@ -508,6 +508,17 @@ func record_daily_run(iso_date: String, run_score: int, run_deliveries: int) -> 
 	return data
 
 
+## Returns the active daily streak as of ref_iso_date, or 0 if a day was missed since last_clear_date.
+static func active_daily_streak(daily_save: Dictionary, ref_iso_date: String) -> int:
+	var streak_val := int(daily_save.get("current_daily_streak", 0))
+	if streak_val <= 0:
+		return 0
+	var last_clear := str(daily_save.get("last_clear_date", ""))
+	if last_clear == "" or last_clear == ref_iso_date or is_consecutive_day(last_clear, ref_iso_date):
+		return streak_val
+	return 0
+
+
 func record_endless_run(run_score: int, run_deliveries: int, best_streak_chain: int, best_wave: int) -> Dictionary:
 	var data := load_save()
 	var endless: Dictionary = data["endless"]

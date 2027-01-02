@@ -73,6 +73,8 @@ func _initialize() -> void:
 			"title": hud.show_title.bind(1), "chapters": hud.show_chapters.bind(4), "settings": hud.show_settings.bind(hud.show_title.bind(1)),
 			"upgrades": hud.show_upgrades.bind({"waterproof": true}),
 			"rush end": hud.show_rush_end.bind({"score": 12450, "deliveries": 7, "bullseyes": 2, "is_new_best": false, "best_score": 14000}),
+			"daily end": hud.show_rush_end.bind({"score": 5200, "deliveries": 4, "bullseyes": 1, "is_new_best": true, "best_score": 5200, "mode": "daily", "cleared": true, "daily_streak": 4, "modifiers": ["Dead Calm, Heavy Cargo", "Sweeping Porch Floodlight", "Zero-Sighting Stealth Bonus"]}),
+			"endless end": hud.show_rush_end.bind({"score": 9850, "deliveries": 14, "bullseyes": 5, "is_new_best": true, "best_score": 9850, "mode": "endless", "endless_wave": 5, "endless_best_streak": 5}),
 			"pause": hud._pause_page}
 		for i in StoryChapters.count():
 			var later := ""
@@ -105,6 +107,11 @@ func _initialize() -> void:
 				touch_hud.force_show(false)
 				for f in 2: await process_frame
 				look("%s waiting for %s" % [size, e["item"]], root, screen)
+		hud.update_telemetry(play.merged({"phase": "flying", "rush": true, "rush_time": 45.0, "goal": "Get the *toilet paper* to the outhouse.", "tip": "1200 points   ×3", "challenge_summary": "Daily · ×1.85\nDead Calm, Heavy Cargo · Sweeping Porch Floodlight · Zero-Sighting Stealth Bonus", "alert": false, "goal_pos": Vector3.ZERO}))
+		touch_hud.force_show(hud.touch)
+		for f in 2: await process_frame
+		look("%s flying daily challenge" % size, root, screen)
+		touch_hud.force_show(false)
 		hud.update_telemetry(play.merged({"phase": "outhouse", "strain": 50.0, "pushing": true}))
 		for f in 2: await process_frame
 		look("%s pushing" % size, root, screen)
@@ -135,6 +142,17 @@ func _initialize() -> void:
 		shud.show_chapters(StoryChapters.count() - 1)
 		for f in 3: await process_frame
 		look("%s chapters" % small_size, root, root.get_visible_rect().size)
+		if small_size == Vector2i(390, 420):
+			shud.close_page()
+			var stouch := MobileTouchHud.new()
+			root.add_child(stouch)
+			stouch.enabled_ui = true
+			shud.update_telemetry({"phase": "flying", "rush": true, "rush_time": 45.0, "dignity": 40.0, "suspicion": 60.0, "relief": 40.0, "battery": 30.0, "goal": "Get the *toilet paper* to the outhouse.", "tip": "1200 points   ×3", "challenge_summary": "Daily · ×1.85\nDead Calm, Heavy Cargo · Sweeping Porch Floodlight", "alert": false, "goal_pos": Vector3.ZERO})
+			shud.show_line(MissionDirector.MUD_RUIN_QUOTES[0], true)
+			stouch.force_show(true)
+			for f in 2: await process_frame
+			look("%s flying daily challenge" % small_size, root, root.get_visible_rect().size)
+			stouch.free()
 		shud.free()
 		await process_frame
 	# Tiny 320x160 window forces scroll overflow on Chapter 8 with 3 unlocks: button stays pinned & visible, summary scrolls by keyboard
