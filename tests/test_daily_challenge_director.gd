@@ -211,5 +211,47 @@ func _init() -> void:
 	if FileAccess.file_exists(tmp_save):
 		DirAccess.remove_absolute(global_tmp)
 
+	# TC-10: FPVHud Daily/Endless launch buttons, Again -> retry_chosen fix, and challenge HUD summary
+	var hud: FPVHud = load("res://scenes/fpv_hud.tscn").instantiate()
+	root.add_child(hud)
+	await process_frame
+	var got := {"daily": 0, "endless": 0, "retry": 0, "rush": 0}
+	hud.daily_chosen.connect(func() -> void: got["daily"] += 1)
+	hud.endless_chosen.connect(func() -> void: got["endless"] += 1)
+	hud.retry_chosen.connect(func() -> void: got["retry"] += 1)
+	hud.rush_chosen.connect(func() -> void: got["rush"] += 1)
+
+	hud.show_title(0)
+	await process_frame
+	hud._page_opened_ms = 0
+	var daily_btn := hud._page.find_child("DailyButton", true, false) as Button
+	var endless_btn := hud._page.find_child("EndlessButton", true, false) as Button
+	ok(daily_btn != null and endless_btn != null, "TC-10: title screen exposes DailyButton and EndlessButton")
+	if daily_btn != null:
+		daily_btn.pressed.emit()
+	if endless_btn != null:
+		endless_btn.pressed.emit()
+	ok(got["daily"] == 1 and got["endless"] == 1, "TC-10: DailyButton/EndlessButton emit daily_chosen and endless_chosen")
+
+	hud.show_rush_end({
+		"score": 4200, "deliveries": 4, "bullseyes": 1, "is_new_best": true, "best_score": 4200,
+		"mode": "daily", "daily_streak": 3, "modifiers": ["Gust Alley", "Eagle-Eye Dave", "Ghost Delivery"],
+	})
+	await process_frame
+	hud._page_opened_ms = 0
+	var again_btn := hud._page.find_child("AgainButton", true, false) as Button
+	ok(again_btn != null, "TC-10: show_rush_end exposes AgainButton")
+	if again_btn != null:
+		again_btn.pressed.emit()
+	ok(got["retry"] == 1 and got["rush"] == 0, "TC-10: show_rush_end Again emits retry_chosen (not rush_chosen)")
+
+	hud.close_page()
+	hud.update_telemetry({"phase": "flying", "rush": true, "goal": "Get the *tp*.", "tip": "400 points", "challenge_summary": "Daily · ×1.75\nGust Alley · Eagle-Eye Dave"})
+	ok(hud._challenge_label.visible and hud._challenge_label.text.contains("Gust Alley"), "TC-10: flying HUD displays active challenge_summary")
+	hud.update_telemetry({"phase": "flying", "rush": false, "goal": "Get the *tp*.", "tip": "Follow the trail.", "challenge_summary": ""})
+	ok(not hud._challenge_label.visible, "TC-10: flying HUD hides challenge_summary when empty")
+	hud.free()
+	await process_frame
+
 	print("daily_challenge_director_tests: ", "PASS (%d passed)" % passed if failed == 0 else "FAIL (%d failed, %d passed)" % [failed, passed])
 	quit(0 if failed == 0 else 1)

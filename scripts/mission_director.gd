@@ -79,6 +79,7 @@ var is_daily_challenge: bool = false
 var is_endless_mode: bool = false
 var daily_director: DailyChallengeDirector = null
 var active_daily_date: String = ""
+var active_daily_cards: Array[Dictionary] = []
 var active_challenge_params: Dictionary = {}
 var endless_wave: int = 1
 var endless_best_streak: int = 1
@@ -209,6 +210,8 @@ func _connect_hud() -> void:
 	captain_log_completed.connect(hud.show_chapter_end)
 	hud.chapter_chosen.connect(open_chapter)
 	hud.rush_chosen.connect(start_rush)
+	hud.daily_chosen.connect(start_daily_challenge)
+	hud.endless_chosen.connect(start_endless_streak)
 	hud.log_closed.connect(func() -> void: begin_chapter(chapter_i))
 	hud.retry_chosen.connect(func() -> void:
 		if is_daily_challenge: start_daily_challenge(active_daily_date)
@@ -321,6 +324,7 @@ func clear_challenge_modifiers() -> void:
 	is_daily_challenge = false
 	is_endless_mode = false
 	active_daily_date = ""
+	active_daily_cards.clear()
 	endless_wave = 1
 	endless_best_streak = 1
 	_sightings_in_leg = 0
@@ -476,6 +480,10 @@ func start_daily_challenge(iso_date: String = "") -> Dictionary:
 	start_rush()
 	is_daily_challenge = true
 	active_daily_date = target_date
+	active_daily_cards.clear()
+	for c in challenge.get("cards", []):
+		if typeof(c) == TYPE_DICTIONARY:
+			active_daily_cards.append(c)
 	apply_challenge_modifiers(challenge["params"])
 	drone.drain_scale = float(active_challenge_params.get("drain_scale_mult", 1.0))
 	return challenge
@@ -512,14 +520,30 @@ func _step_rush(delta: float) -> void:
 		phase = "over"
 		_land()
 		var best := upgrades.record_rush_finish(score, deliveries)
+		var daily_streak := 0
 		if daily_director != null:
 			if is_daily_challenge and active_daily_date != "":
-				daily_director.record_daily_run(active_daily_date, score, deliveries)
+				var saved := daily_director.record_daily_run(active_daily_date, score, deliveries)
+				daily_streak = int((saved.get("daily", {}) as Dictionary).get("current_daily_streak", 0))
 			elif is_endless_mode:
 				daily_director.record_endless_run(score, deliveries, endless_best_streak, endless_wave)
 		sfx.play_delivery(true)
 		haptics.pulse_delivery(true)
-		rush_completed.emit({"score": score, "deliveries": deliveries, "bullseyes": rush_bullseyes, "is_new_best": best, "best_score": upgrades.best_rush_score})
+		var mod_titles: Array[String] = []
+		for c in active_daily_cards:
+			mod_titles.append(str(c.get("name", c.get("id", ""))))
+		rush_completed.emit({
+			"score": score,
+			"deliveries": deliveries,
+			"bullseyes": rush_bullseyes,
+			"is_new_best": best,
+			"best_score": upgrades.best_rush_score,
+			"mode": "daily" if is_daily_challenge else ("endless" if is_endless_mode else "rush"),
+			"daily_streak": daily_streak,
+			"endless_wave": endless_wave,
+			"endless_best_streak": endless_best_streak,
+			"modifiers": mod_titles,
+		})
 		return
 	var panic_mult := float(active_challenge_params.get("panic_rate_mult", 1.0))
 	if is_endless_mode:
@@ -740,6 +764,18 @@ func _tip() -> String:
 	if it.is_spillable: return "Fly level or it spills."
 	return "Follow the trail to the outhouse. Mind the mud."
 
+func _challenge_hud_summary() -> String:
+	if is_daily_challenge:
+		var names := PackedStringArray()
+		for c in active_daily_cards:
+			names.append(str(c.get("name", c.get("id", ""))))
+		var mult := float(active_challenge_params.get("daily_score_mult", 1.0))
+		var head := "Daily · ×%.2f" % mult
+		return "%s\n%s" % [head, " · ".join(names)] if not names.is_empty() else head
+	if is_endless_mode:
+		return "Endless · Wave %d · Streak ×%d (best ×%d)" % [endless_wave, streak, endless_best_streak]
+	return ""
+
 func _emit_state() -> void:
 	var state := {"phase": phase, "rush": is_rush_mode}
 	if phase == "flying":
@@ -748,7 +784,7 @@ func _emit_state() -> void:
 		var goal := ""
 		if is_story_mode: goal = e.get("goal" if carrying else "fetch", "")
 		else: goal = ("Get the *%s* to the outhouse." if carrying else "Pick up the *%s* from the porch table.") % ITEM_NAMES[current_req.item_id]
-		state.merge({"goal": goal, "goal_pos": goal_position() if carrying else current_req.global_position, "tip": _tip(), "alert": _seen_now,
+		state.merge({"goal": goal, "goal_pos": goal_position() if carrying else current_req.global_position, "tip": _tip(), "challenge_summary": _challenge_hud_summary(), "alert": _seen_now,
 			"battery": drone.battery_pct, "rush_time": rush_time_left})
 	if phase == "outhouse":
 		state.merge({"relief": throne.relief_pct, "strain": throne.strain_pct, "pushing": throne.is_straining, "waiting": throne.waiting_for_supply,

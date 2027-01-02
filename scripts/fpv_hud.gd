@@ -5,6 +5,8 @@ class_name FPVHud
 
 signal chapter_chosen(i: int)
 signal rush_chosen()
+signal daily_chosen()
+signal endless_chosen()
 signal log_closed()
 signal retry_chosen()
 signal next_chosen()
@@ -45,6 +47,7 @@ var _line: Label
 var _line_left := 0.0
 var _tip_box: PanelContainer
 var _tip: Label
+var _challenge_label: Label
 var _meters: VBoxContainer
 var _bars := {}
 var _arrow: Polygon2D
@@ -179,9 +182,16 @@ func _build_flight() -> void:
 	_tip_box.add_theme_stylebox_override("panel", UiLook.box(UiLook.DARK, 0, Color.TRANSPARENT, Vector2(14, 9)))
 	_tip_box.position = Vector2(EDGE, 22 if _wide() else 126)
 	_tip_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var tip_col := UiLook.column(4)
 	_tip = UiLook.wrapped("", 17, 222)
 	_tip.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	_tip_box.add_child(_tip)
+	tip_col.add_child(_tip)
+	_challenge_label = UiLook.wrapped("", 14, 222, true, UiLook.GOLD)
+	_challenge_label.name = "ChallengeLabel"
+	_challenge_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	_challenge_label.visible = false
+	tip_col.add_child(_challenge_label)
+	_tip_box.add_child(tip_col)
 	_flight.add_child(_tip_box)
 
 	_rush_label = UiLook.title("", 54, UiLook.WHITE)
@@ -315,7 +325,10 @@ func update_telemetry(s: Dictionary) -> void:
 		var goal := UiLook.star_code(str(s.get("goal", "")))
 		if _goal.text != goal: _goal.text = goal
 		_tip.text = str(s.get("tip", ""))
-		_tip_box.visible = not _tip.text.is_empty()
+		var challenge_summary := str(s.get("challenge_summary", ""))
+		_challenge_label.text = challenge_summary
+		_challenge_label.visible = not challenge_summary.is_empty()
+		_tip_box.visible = not _tip.text.is_empty() or _challenge_label.visible
 		_colour(_tip, UiLook.ALERT if s.get("alert", false) else UiLook.WHITE)
 		_rush_label.visible = rush
 		if rush: _rush_label.text = StoryChapters.clock(ceilf(float(s.get("rush_time", 0.0))))
@@ -517,8 +530,23 @@ func show_title(done: int) -> void:
 	sub.modulate.a = 0.85
 	v.add_child(sub)
 	_air(v, 8)
-	for item in [["Chapters", show_chapters.bind(done)], ["90-second rush", func() -> void: rush_chosen.emit()], ["Settings", show_settings.bind(show_title.bind(done))]]:
-		v.add_child(_on(UiLook.row(item[0], 21), item[1]))
+	var challenge_row := HBoxContainer.new()
+	challenge_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	challenge_row.add_theme_constant_override("separation", 12)
+	var daily_btn := UiLook.row("Daily challenge", 18)
+	daily_btn.name = "DailyButton"
+	var endless_btn := UiLook.row("Endless", 18)
+	endless_btn.name = "EndlessButton"
+	challenge_row.add_child(_on(daily_btn, func() -> void: daily_chosen.emit()))
+	challenge_row.add_child(_on(endless_btn, func() -> void: endless_chosen.emit()))
+	v.add_child(challenge_row)
+	v.add_child(_on(UiLook.row("90-second rush", 20), func() -> void: rush_chosen.emit()))
+	var util_row := HBoxContainer.new()
+	util_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	util_row.add_theme_constant_override("separation", 16)
+	util_row.add_child(_on(UiLook.row("Chapters", 18), show_chapters.bind(done)))
+	util_row.add_child(_on(UiLook.row("Settings", 18), show_settings.bind(show_title.bind(done))))
+	v.add_child(util_row)
 	_focus(go)
 
 func show_chapters(done: int) -> void:
@@ -666,12 +694,27 @@ func _facts(info: Dictionary, graded: bool) -> Label:
 func show_rush_end(info: Dictionary) -> void:
 	_open("rush_end", show_rush_end.bind(info))
 	var v := _band()
-	v.add_child(_heading("Time's up"))
+	var mode := str(info.get("mode", "rush"))
+	var heading_text := "Daily complete" if mode == "daily" else ("Endless over" if mode == "endless" else "Time's up")
+	v.add_child(_heading(heading_text))
 	v.add_child(UiLook.words("New best!" if info["is_new_best"] else "Best so far: %d" % info["best_score"], 21, true))
 	v.add_child(_centred(UiLook.wrapped("%d points   ·   %d deliveries   ·   %d through the moon" % [info["score"], info["deliveries"], info["bullseyes"]], 18, _measure())))
+	if mode == "daily":
+		var d_streak := int(info.get("daily_streak", 0))
+		var mods: Array = info.get("modifiers", [])
+		var mod_line := "Daily streak: %d %s" % [d_streak, "day" if d_streak == 1 else "days"]
+		if not mods.is_empty():
+			var mod_names := PackedStringArray()
+			for m in mods:
+				mod_names.append(str(m))
+			mod_line += "   ·   " + " · ".join(mod_names)
+		v.add_child(_centred(UiLook.wrapped(mod_line, 16, _measure(), true, UiLook.GOLD)))
+	elif mode == "endless":
+		v.add_child(_centred(UiLook.wrapped("Wave %d   ·   Best streak ×%d" % [int(info.get("endless_wave", 1)), int(info.get("endless_best_streak", 1))], 16, _measure(), true, UiLook.GOLD)))
 	_air(v)
 	var b := UiLook.gold("Again", 22)
-	v.add_child(_on(b, func() -> void: rush_chosen.emit()))
+	b.name = "AgainButton"
+	v.add_child(_on(b, func() -> void: retry_chosen.emit()))
 	v.add_child(_on(UiLook.row("Leave", 18), func() -> void: title_chosen.emit()))
 	_focus(b)
 
