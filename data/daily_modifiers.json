@@ -1,0 +1,148 @@
+{
+  "schema_version": 1,
+  "cards": [
+    {
+      "id": "gust_alley",
+      "title": "Gust Alley",
+      "category": "hazard",
+      "score_mult_delta": 0.25,
+      "conflicts_with": ["dead_calm"],
+      "params": {
+        "wind_mult": 1.65,
+        "wind_timer_min": 1.8,
+        "wind_timer_max": 3.5,
+        "gust_peak_mult": 1.6
+      }
+    },
+    {
+      "id": "crosswind_whiplash",
+      "title": "Crosswind Whiplash",
+      "category": "hazard",
+      "score_mult_delta": 0.20,
+      "conflicts_with": ["dead_calm"],
+      "params": {
+        "wind_mult": 1.35,
+        "crosswind_flip": true,
+        "crosswind_flip_jitter_deg": 25.0
+      }
+    },
+    {
+      "id": "dead_calm",
+      "title": "Dead Calm, Heavy Cargo",
+      "category": "hazard",
+      "score_mult_delta": 0.10,
+      "conflicts_with": ["gust_alley", "crosswind_whiplash"],
+      "params": {
+        "wind_mult": 0.25,
+        "drain_scale_mult": 1.35
+      }
+    },
+    {
+      "id": "porch_sweep_fast",
+      "title": "Sweeping Porch Floodlight",
+      "category": "stealth",
+      "score_mult_delta": 0.25,
+      "conflicts_with": ["blackout_yard"],
+      "params": {
+        "porch_sweep_enabled": true,
+        "porch_sweep_deg_s": 48.0,
+        "porch_sweep_suspicion_per_s": 12.0
+      }
+    },
+    {
+      "id": "blackout_yard",
+      "title": "Blackout Yard",
+      "category": "stealth",
+      "score_mult_delta": 0.15,
+      "conflicts_with": ["porch_sweep_fast"],
+      "params": {
+        "porch_sweep_enabled": false,
+        "porch_sweep_deg_s": 0.0,
+        "dave_sight_range_mult": 0.75,
+        "sighting_per_second_mult": 1.50
+      }
+    },
+    {
+      "id": "eagle_eye_dave",
+      "title": "Eagle-Eye Big Dave",
+      "category": "stealth",
+      "score_mult_delta": 0.30,
+      "conflicts_with": ["sleepy_grill"],
+      "params": {
+        "dave_sight_m": 20.0,
+        "dave_sight_half_deg": 68.0,
+        "dave_grill_pause": 3.5
+      }
+    },
+    {
+      "id": "brisket_patrol",
+      "title": "Brisket Patrol Sprint",
+      "category": "stealth",
+      "score_mult_delta": 0.20,
+      "conflicts_with": ["sleepy_grill"],
+      "params": {
+        "dave_speed": 1.45,
+        "forget_seconds": 3.5
+      }
+    },
+    {
+      "id": "sleepy_grill",
+      "title": "Food Coma at the Grill",
+      "category": "stealth",
+      "score_mult_delta": 0.10,
+      "conflicts_with": ["eagle_eye_dave", "brisket_patrol"],
+      "params": {
+        "dave_grill_pause": 10.0,
+        "dave_sight_m": 13.0,
+        "panic_rate_mult": 1.35
+      }
+    },
+    {
+      "id": "double_drop_combo",
+      "title": "Double-Drop Chain",
+      "category": "scoring",
+      "score_mult_delta": 0.15,
+      "conflicts_with": ["moon_only_purist"],
+      "params": {
+        "double_drop_window_s": 22.0,
+        "double_drop_mult": 2.0,
+        "max_streak": 8
+      }
+    },
+    {
+      "id": "ghost_delivery",
+      "title": "Zero-Sighting Stealth Bonus",
+      "category": "scoring",
+      "score_mult_delta": 0.20,
+      "conflicts_with": [],
+      "params": {
+        "ghost_bonus_points": 400,
+        "ghost_bonus_time_s": 3.0
+      }
+    },
+    {
+      "id": "moon_only_purist",
+      "title": "Crescent Sniper",
+      "category": "scoring",
+      "score_mult_delta": 0.30,
+      "conflicts_with": ["double_drop_combo"],
+      "params": {
+        "moon_points_mult": 3.0,
+        "moon_time_bonus_s": 16.0,
+        "standard_points_mult": 0.75,
+        "standard_time_bonus_s": 5.0
+      }
+    },
+    {
+      "id": "stunt_showboat",
+      "title": "Yard Showboat",
+      "category": "scoring",
+      "score_mult_delta": 0.20,
+      "conflicts_with": [],
+      "params": {
+        "tricks_points_mult": 2.0,
+        "stunt_bonus_streak_threshold": 2
+      }
+    }
+  ]
+}
