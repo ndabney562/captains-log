@@ -200,7 +200,7 @@ func _build_flight() -> void:
 	UiLook.shadow(_rush_label)
 	_rush_label.set_anchors_preset(Control.PRESET_CENTER_TOP)
 	_rush_label.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	_rush_label.offset_top = 8 if _wide() else 44
+	_rush_label.offset_top = 8 if _wide() else 64
 	_flight.add_child(_rush_label)
 
 	_arrow = Polygon2D.new()
